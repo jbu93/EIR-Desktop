@@ -168,6 +168,30 @@
     inferenceModeStatus: el('inference-mode-status'),
     paradigmaPlanBtn: /** @type {HTMLButtonElement} */ (el('paradigma-plan-btn')),
     modelSelect: /** @type {HTMLSelectElement} */ (el('model-select')),
+    // A-06 · panel de configuración real
+    settingsModal: el('settings-modal'),
+    settingsCloseBtn: /** @type {HTMLButtonElement} */ (el('settings-close-btn')),
+    settingsListoBtn: /** @type {HTMLButtonElement} */ (el('settings-listo-btn')),
+    settingsVersion: el('settings-version'),
+    settingsBackend: el('settings-backend'),
+    settingsOpencode: el('settings-opencode'),
+    configResumen: /** @type {HTMLButtonElement} */ (el('config-resumen')),
+    configResumenTexto: el('config-resumen-texto'),
+    // A-08 · agenda real en Cowork (rol recepción)
+    coworkRecepcion: el('cowork-recepcion'),
+    agendaFecha: /** @type {HTMLInputElement} */ (el('agenda-fecha')),
+    agendaRecargarBtn: /** @type {HTMLButtonElement} */ (el('agenda-recargar-btn')),
+    agendaCargando: el('agenda-cargando'),
+    agendaError: el('agenda-error'),
+    agendaErrorMotivo: el('agenda-error-motivo'),
+    agendaVacia: el('agenda-vacia'),
+    agendaLista: el('agenda-lista'),
+    // A-11 · guía de uso
+    guiaBtn: /** @type {HTMLButtonElement} */ (el('guia-btn')),
+    guiaModal: el('guia-modal'),
+    guiaContenido: el('guia-contenido'),
+    guiaCloseBtn: /** @type {HTMLButtonElement} */ (el('guia-close-btn')),
+    guiaListoBtn: /** @type {HTMLButtonElement} */ (el('guia-listo-btn')),
   };
 
   // ─── Arranque ───
@@ -182,6 +206,8 @@
     cargarSesion();
     cargarVersion();
     cargarModelos();
+    cargarGuia();
+    actualizarResumenConfig();                       // A-06
   }
 
   function bindEvents() {
@@ -219,11 +245,27 @@
       saveToStorage();
       renderHistory();
       resetChatView();
+      // A-04 · borrar es irreversible y sin confirmación: al menos que quede
+      // claro que pasó de verdad.
+      eirNotifyDesktop('Historial local borrado.', { severity: 'info' });
     });
 
-    els.settingsBtn.addEventListener('click', () => {
-      addSystemNote('Configuración: disponible próximamente. Hoy no hay ajustes que tocar en el sandbox.');
-    });
+    // A-06 · el botón abre el panel real. Antes imprimía "disponible
+    // próximamente", frase que ya era falsa: estos ajustes existen.
+    els.settingsBtn.addEventListener('click', abrirConfiguracion);
+    els.configResumen.addEventListener('click', abrirConfiguracion);
+    els.settingsCloseBtn.addEventListener('click', cerrarConfiguracion);
+    els.settingsListoBtn.addEventListener('click', cerrarConfiguracion);
+
+    // A-11 · la ayuda se abre desde el botón permanente y se cierra por
+    // cualquiera de las dos salidas (la X y el botón «Entendido»).
+    // A-08 · la agenda se recarga a mano o al cambiar de día
+    els.agendaRecargarBtn.addEventListener('click', cargarAgenda);
+    els.agendaFecha.addEventListener('change', cargarAgenda);
+
+    els.guiaBtn.addEventListener('click', () => abrirGuia());
+    els.guiaCloseBtn.addEventListener('click', cerrarGuia);
+    els.guiaListoBtn.addEventListener('click', cerrarGuia);
 
     bindMicDictation();
 
@@ -242,6 +284,7 @@
       const modo = els.inferenceModeCloud().checked ? 'cloud' : 'byok';
       state.inferenceMode = modo;
       els.inferenceModeStatus.hidden = true;
+      actualizarResumenConfig();                     // A-06
       try {
         const resp = await fetch('/api/shell/modo-inferencia', {
           method: 'POST',
@@ -255,6 +298,16 @@
           els.inferenceModeStatus.textContent = oc.disponible
             ? 'OpenCode conectado'
             : 'OpenCode no disponible: ' + (oc.motivo || 'desconocido');
+          // A-04 · esto vivía solo en la letra chica del sidebar: el doctor
+          // cambiaba a BYOK, no veía nada y creía que el chat estaba roto.
+          if (oc.disponible) {
+            eirNotifyDesktop('OpenCode conectado: ahora usas tus propios modelos.',
+                             { severity: 'success' });
+          } else {
+            eirNotifyDesktop('OpenCode no está disponible (' + (oc.motivo || 'motivo desconocido')
+                             + '). El chat en modo BYOK no va a responder hasta que arranque.',
+                             { severity: 'warning' });
+          }
         }
       } catch (e) {
         if (modo === 'byok') {
@@ -284,6 +337,7 @@
           body: JSON.stringify({ modelo: els.modelSelect.value }),
         });
       } catch (e) { /* el select ya refleja la elección local; falla silenciosa de red */ }
+      actualizarResumenConfig();                     // A-06
     });
   }
 
@@ -373,7 +427,12 @@
   // ─── Mode / role switching ───
   function switchMode(mode) {
     state.mode = mode;
-    els.modeBtns().forEach((btn) => btn.classList.toggle('active', btn.dataset.mode === mode));
+    els.modeBtns().forEach((btn) => {
+      // A-03 · clase + ARIA juntos: la pestaña activa se ve Y se anuncia.
+      const activo = btn.dataset.mode === mode;
+      btn.classList.toggle('active', activo);
+      btn.setAttribute('aria-selected', activo ? 'true' : 'false');
+    });
 
     els.panelChat.hidden = mode !== 'chat';
     els.panelChat.classList.toggle('flex', mode === 'chat');
@@ -402,13 +461,83 @@
 
   function updateCoworkVariant() {
     const isLab = state.role === 'laboratorio';
-    els.coworkGeneric.hidden = isLab;
+    const isRecepcion = state.role === 'recepcion';   // A-08
+    els.coworkGeneric.hidden = isLab || isRecepcion;
     els.coworkLab.hidden = !isLab;
     els.coworkLab.classList.toggle('flex', isLab);
+    els.coworkRecepcion.hidden = !isRecepcion;
+    els.coworkRecepcion.classList.toggle('flex', isRecepcion);
     if (isLab && window.EIR_STL_VIEWER) {
       // retardo para que el layout asiente y el canvas tenga tamaño real
       requestAnimationFrame(() => requestAnimationFrame(() => window.EIR_STL_VIEWER.init()));
     }
+    if (isRecepcion) cargarAgenda();
+  }
+
+  // ─── A-08 · La agenda real en Cowork ───
+  // Tres estados que NO se mezclan: cargando · no se pudo consultar · no hay
+  // citas. Confundir los dos últimos le diría al doctor que tiene el día libre
+  // cuando en realidad se cayó la sesión.
+
+  function _agendaEstado({ cargando = false, error = '', vacia = false, lista = false }) {
+    els.agendaCargando.hidden = !cargando;
+    els.agendaError.hidden = !error;
+    els.agendaVacia.hidden = !vacia;
+    els.agendaLista.hidden = !lista;
+    if (error) els.agendaErrorMotivo.textContent = error;
+  }
+
+  async function cargarAgenda() {
+    const fecha = els.agendaFecha.value || '';
+    _agendaEstado({ cargando: true });
+    let data;
+    try {
+      const resp = await fetch('/api/datos/agenda/dia' + (fecha ? `?fecha=${encodeURIComponent(fecha)}` : ''));
+      data = await resp.json();
+    } catch (e) {
+      _agendaEstado({ error: 'No hay conexión con el backend local.' });
+      return;
+    }
+    if (!data.ok) {
+      // El backend ya distingue: esto es "no pude preguntar", no "no hay citas".
+      _agendaEstado({ error: data.motivo || 'motivo no informado' });
+      return;
+    }
+    const citas = data.citas || [];
+    if (!citas.length) {
+      _agendaEstado({ vacia: true });
+      return;
+    }
+    els.agendaLista.innerHTML = '';
+    citas.forEach((c) => {
+      const li = document.createElement('li');
+      li.className = 'flex items-center gap-4 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3';
+
+      const hora = document.createElement('span');
+      hora.className = 'font-mono text-body-sm font-bold text-primary shrink-0 w-14';
+      hora.textContent = c.hora || '—';
+
+      const centro = document.createElement('div');
+      centro.className = 'flex-1 min-w-0';
+      const nombre = document.createElement('p');
+      nombre.className = 'font-bold text-on-surface text-body-sm truncate';
+      nombre.textContent = c.paciente_nombre || 'Sin nombre registrado';
+      const motivo = document.createElement('p');
+      motivo.className = 'text-[12px] text-on-surface-variant truncate';
+      motivo.textContent = c.motivo || 'Sin motivo registrado';
+      centro.appendChild(nombre);
+      centro.appendChild(motivo);
+
+      const estado = document.createElement('span');
+      estado.className = 'font-label-caps text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0';
+      estado.textContent = c.estado || '—';
+
+      li.appendChild(hora);
+      li.appendChild(centro);
+      li.appendChild(estado);
+      els.agendaLista.appendChild(li);
+    });
+    _agendaEstado({ lista: true });
   }
 
   // ─── Mensajería (chat principal) ───
@@ -460,10 +589,29 @@
     return row;
   }
 
-  function pintarTraza(pasos) {
+  function pintarTraza(pasos, motivoFin) {
     els.traceContent.innerHTML = '';
     if (!pasos || !pasos.length) {
-      els.traceContent.innerHTML = '<p class="text-[12px] text-on-surface-variant">Sin pasos de herramienta en esta respuesta.</p>';
+      // A-10 · el cartel vacío es CORRECTO (diagnóstico: [] es falsy en el
+      // runner y cae a r.pasos, vacío porque el loop no usó tools). Lo que
+      // faltaba era decir POR QUÉ (L4: honestidad legible, nunca inventar).
+      const motivo = motivoFin || '';
+      let mensaje;
+      if (motivo === 'pregunta_aclaracion') {
+        mensaje = 'El agente pidió una aclaración antes de actuar; aún no hay pasos de herramienta.';
+      } else if (motivo === 'max_pasos') {
+        mensaje = 'Se alcanzó el tope de pasos sin ejecutar herramientas.';
+      } else if (motivo === 'timeout') {
+        mensaje = 'Se agotó el tiempo de espera sin ejecutar herramientas.';
+      } else if (motivo === 'completo' || motivo === 'tool_delegada' || !motivo) {
+        mensaje = 'El asistente respondió directo, sin usar herramientas esta vez.';
+      } else {
+        mensaje = 'Sin pasos de herramienta en esta respuesta (motivo: ' + motivo + ').';
+      }
+      const p = document.createElement('p');
+      p.className = 'text-[12px] text-on-surface-variant';
+      p.textContent = mensaje;
+      els.traceContent.appendChild(p);
       return;
     }
     pasos.forEach((p) => {
@@ -555,6 +703,107 @@
   }
   window.eirNotifyDesktop = eirNotifyDesktop;
 
+  // ─── A-04 · Los avisos del estado del sistema ───
+  // El motor de arriba existía desde D106 y no lo llamaba nadie. Se conecta
+  // aquí, con dos reglas que evitan que el arreglo se vuelva ruido:
+  //
+  //   1. Se avisa en el CAMBIO, no en cada sondeo. `checkConnection` corre cada
+  //      20 s: un toast cada 20 s se ignora igual que uno que no existe.
+  //   2. Toast = estado del sistema. Lo conversacional (plan rechazado, acción
+  //      rechazada) se queda como nota en el chat. Nada se dice dos veces.
+  const avisado = { credito: null, version: null, opencode: null };
+
+  function avisarCredito(s) {
+    const c = s && s.credito_hoy;
+    if (c === undefined || c === null) return;
+    const nivel = c <= 0 ? 'agotado' : (c <= 3 ? 'bajo' : 'ok');
+    if (nivel === avisado.credito) return;          // ya se dijo
+    avisado.credito = nivel;
+    if (nivel === 'agotado') {
+      eirNotifyDesktop('Se agotó tu crédito de nube por hoy. Puedes seguir con BYOK (OpenCode) o esperar al reinicio diario.',
+                       { severity: 'error' });
+    } else if (nivel === 'bajo') {
+      eirNotifyDesktop('Te quedan ' + c + ' consultas de nube para hoy.',
+                       { severity: 'warning' });
+    }
+  }
+
+  // ─── A-06 · Panel de configuración ───
+  // Los controles vinieron de la barra lateral; no se copiaron. En el sidebar
+  // quedó un resumen de solo lectura: mostrar el estado no es duplicar el
+  // control, y así no hay dos sitios donde cambiar lo mismo.
+
+  function _textoResumenConfig() {
+    const byok = els.inferenceModeByok();
+    const motor = byok && byok.checked ? 'BYOK' : 'Nube';
+    const sel = els.modelSelect;
+    const modelo = sel && sel.value
+      ? (sel.options[sel.selectedIndex] || {}).text || sel.value
+      : 'Auto';
+    return motor + ' · ' + modelo;
+  }
+
+  function actualizarResumenConfig() {
+    if (els.configResumenTexto) els.configResumenTexto.textContent = _textoResumenConfig();
+  }
+
+  async function abrirConfiguracion() {
+    els.settingsModal.classList.remove('hidden');
+    els.settingsModal.classList.add('flex');
+    els.settingsModal.setAttribute('aria-hidden', 'false');
+    // Diagnóstico real, leído en el momento de abrir: nada precalculado que
+    // pueda estar viejo.
+    els.settingsVersion.textContent = (els.sidebarVersion.textContent || '—').trim();
+    els.settingsBackend.textContent = state.connection === 'online'
+      ? 'activo' : 'no responde';
+    try {
+      const r = await fetch('/api/opencode/estado', { cache: 'no-cache' });
+      const oc = await r.json().catch(() => ({}));
+      els.settingsOpencode.textContent = oc.disponible
+        ? 'disponible'
+        : 'no disponible (' + (oc.motivo || 'sin motivo') + ')';
+    } catch (e) {
+      els.settingsOpencode.textContent = 'no se pudo consultar';
+    }
+  }
+
+  function cerrarConfiguracion() {
+    els.settingsModal.classList.add('hidden');
+    els.settingsModal.classList.remove('flex');
+    els.settingsModal.setAttribute('aria-hidden', 'true');
+    actualizarResumenConfig();
+  }
+
+  // ─── A-05 · La espera dice lo que está pasando, sin inventarlo ───
+  // Antes: '…pensando', fijo del principio al fin. No mentía, pero tampoco
+  // informaba — a los 30 segundos el doctor no sabe si el motor sigue vivo.
+  //
+  // LA LÍNEA que no se cruza: el cliente sabe CUÁNDO mandó la consulta y
+  // CUÁNTO lleva esperando. No sabe en qué paso interno va el agente
+  // (/api/shell/conversar responde una sola vez, no es streaming). Decir
+  // "analizando tu caso" sería fabricar una traza — el mismo pecado que A-10
+  // arregló en el panel de abajo. Por eso las fases hablan del tiempo, nunca
+  // del razonamiento del modelo.
+  const ESPERA_FASES = [
+    { ms: 0, texto: 'Preparando la consulta…' },
+    { ms: 700, texto: 'Consultando el motor…' },
+    { ms: 8000, texto: 'El motor sigue trabajando…' },
+    { ms: 25000, texto: 'Todavía sin respuesta. Puede tardar si el modelo está ocupado.' },
+  ];
+
+  function iniciarEspera(row, destino) {
+    const nodo = row && (destino === 'chat'
+      ? row.querySelector('.msg-bubble')
+      : row.querySelector('p:last-of-type'));
+    if (!nodo) return { detener() {} };
+    const prefijo = destino === 'chat' ? '' : '[EIR] ';
+    const escribir = (t) => { nodo.textContent = prefijo + t; };
+    escribir(ESPERA_FASES[0].texto);
+    const timers = ESPERA_FASES.slice(1)
+      .map((f) => setTimeout(() => escribir(f.texto), f.ms));
+    return { detener() { timers.forEach((t) => clearTimeout(t)); } };
+  }
+
   /**
    * @param {string} rol
    * @param {string} mensaje
@@ -571,11 +820,12 @@
     let esperaRow = null;
     if (destino === 'chat') {
       pintarBurbuja('usuario', mensaje);
-      esperaRow = pintarBurbuja('eir', '…pensando');
+      esperaRow = pintarBurbuja('eir', '…');
     } else {
       pintarLabEntry('usuario', mensaje);
-      esperaRow = pintarLabEntry('eir', '…pensando');
+      esperaRow = pintarLabEntry('eir', '…');
     }
+    const espera = iniciarEspera(esperaRow, destino);   // A-05
 
     // M-057/M-061 · si no viene explícito (reintento tras aprobar un plan),
     // usa el paradigma que el doctor eligió con el botón "Modo plan".
@@ -606,6 +856,10 @@
       error = 'backend no disponible (' + (e instanceof Error ? e.message : String(e)) + ')';
     }
 
+    // A-05 · primero se paran los temporizadores y después se quita la
+    // burbuja: si no, un timer tardío escribiría sobre un nodo ya retirado.
+    // Está en el camino común, así que cubre igual el éxito y el error.
+    espera.detener();
     if (esperaRow && esperaRow.remove) esperaRow.remove();
 
     const registro = { rol: 'usuario', texto: mensaje };
@@ -625,7 +879,7 @@
       const texto = resultado.resumen || '(sin resumen; motivo_fin: ' + (resultado.motivo_fin || 'desconocido') + ')';
       if (destino === 'chat') {
         pintarBurbuja('eir', texto);
-        pintarTraza(resultado.pasos || []);
+        pintarTraza(resultado.pasos || [], resultado.motivo_fin || '');
         els.tracePanel.hidden = false;
       } else {
         pintarLabEntry('eir', texto);
@@ -780,6 +1034,7 @@
       els.sessionCredito.textContent = s.credito_hoy !== undefined
         ? 'Crédito restante hoy: ' + s.credito_hoy
         : (s.tier ? 'Cuenta: ' + s.tier : 'Cuenta EIR DR.');
+      avisarCredito(s);                              // A-04
     } else {
       els.sessionUser.textContent = '—';
       els.sessionCredito.textContent = '';
@@ -807,6 +1062,89 @@
   function cerrarLogin() {
     els.loginModal.classList.add('hidden');
     els.loginModal.classList.remove('flex');
+  }
+
+  // ─── A-11 · Guía de uso ───
+  // El contenido NO vive aquí: se lee de /api/shell/guia (core_desktop/guia.py),
+  // que es estático y funciona sin conexión. Así el JS no puede desfasarse del
+  // catálogo ni prometer una función que la app no tiene.
+
+  const GUIA_VISTA_KEY = 'eir_guia_vista';
+
+  async function cargarGuia() {
+    try {
+      const resp = await fetch('/api/shell/guia');
+      if (!resp.ok) return;
+      const data = await resp.json();
+      pintarGuia(data.secciones || []);
+      // Primera vez: se abre sola. Después, solo si el usuario la pide —
+      // una guía que reaparece en cada arranque deja de leerse.
+      if (!localStorage.getItem(GUIA_VISTA_KEY)) abrirGuia();
+    } catch (e) {
+      // Sin guía cargada el botón sigue existiendo; al pulsarlo se ve el
+      // aviso honesto de pintarGuia([]) en vez de un modal en blanco.
+      pintarGuia([]);
+    }
+  }
+
+  function pintarGuia(secciones) {
+    els.guiaContenido.innerHTML = '';
+    if (!secciones.length) {
+      const p = document.createElement('p');
+      p.className = 'text-[12px] text-on-surface-variant';
+      p.textContent = 'No se pudo cargar la guía en este arranque. Reinicia la aplicación para volver a intentarlo.';
+      els.guiaContenido.appendChild(p);
+      return;
+    }
+    secciones.forEach((sec, i) => {
+      const det = document.createElement('details');
+      det.className = 'border border-outline-variant rounded-xl overflow-hidden bg-surface-container-low';
+      if (i === 0) det.open = true;   // la primera abierta: no recibe al usuario con seis cajas cerradas
+
+      const sum = document.createElement('summary');
+      sum.className = 'px-4 py-3 cursor-pointer select-none font-bold text-on-surface text-body-sm';
+      sum.textContent = sec.titulo;
+      det.appendChild(sum);
+
+      const cuerpo = document.createElement('div');
+      cuerpo.className = 'px-4 pb-4 flex flex-col gap-3';
+
+      if (sec.resumen) {
+        const r = document.createElement('p');
+        r.className = 'text-[12px] text-on-surface-variant leading-snug';
+        r.textContent = sec.resumen;
+        cuerpo.appendChild(r);
+      }
+
+      (sec.puntos || []).forEach((punto) => {
+        const wrap = document.createElement('div');
+        const t = document.createElement('p');
+        t.className = 'font-label-caps text-[10px] text-primary font-bold tracking-wide';
+        t.textContent = punto.titulo;
+        const d = document.createElement('p');
+        d.className = 'text-[12px] text-on-surface leading-snug mt-0.5';
+        d.textContent = punto.detalle;
+        wrap.appendChild(t);
+        wrap.appendChild(d);
+        cuerpo.appendChild(wrap);
+      });
+
+      det.appendChild(cuerpo);
+      els.guiaContenido.appendChild(det);
+    });
+  }
+
+  function abrirGuia() {
+    els.guiaModal.classList.remove('hidden');
+    els.guiaModal.classList.add('flex');
+    els.guiaModal.setAttribute('aria-hidden', 'false');
+  }
+
+  function cerrarGuia() {
+    els.guiaModal.classList.add('hidden');
+    els.guiaModal.classList.remove('flex');
+    els.guiaModal.setAttribute('aria-hidden', 'true');
+    localStorage.setItem(GUIA_VISTA_KEY, new Date().toISOString());
   }
 
   async function enviarLogin(e) {
@@ -979,7 +1317,10 @@
   async function logout() {
     try { await fetch('/api/logout', { method: 'POST' }); } catch (e) { /* local */ }
     state.sesion = { autenticado: false };
+    avisado.credito = null;          // A-04 · la próxima sesión vuelve a avisar
     await cargarSesion();
+    eirNotifyDesktop('Sesión cerrada. La inferencia en la nube queda desactivada.',
+                     { severity: 'info' });
   }
 
   // ─── Señal de versión / auto-update (M-052 · D078) ───
@@ -995,6 +1336,10 @@
         // pendiente, se muestra una sola vez y se prioriza sobre el banner normal.
         if (v.actualizacion_fallo_previa) {
           const f = v.actualizacion_fallo_previa;
+          // A-04 · el .bat corre sin ninguna app viva para avisar; este es el
+          // único momento en que el doctor puede enterarse de que falló.
+          eirNotifyDesktop('La actualización anterior no se completó. Sigues en la versión '
+                           + v.actual + '.', { severity: 'error' });
           els.updateText.textContent = 'La actualización anterior falló (' + f.detalle + '). Sigues en v' + v.actual + '.';
           els.updateLink.hidden = true;
           els.updateNowBtn.hidden = true;
@@ -1003,6 +1348,13 @@
         }
         if (v.hay_actualizacion) {
           state.update.version = v.disponible || '';
+          // A-04 · una sola vez por versión: el banner ya está en el sidebar,
+          // el toast solo sirve para que no pase desapercibido la primera vez.
+          if (avisado.version !== v.disponible) {
+            avisado.version = v.disponible;
+            eirNotifyDesktop('Hay una versión nueva disponible: v' + v.disponible + '.',
+                             { severity: 'info' });
+          }
           els.updateText.textContent = 'Nueva versión · v' + v.disponible + ' (tienes v' + v.actual + ')';
           els.updateLink.href = v.url_windows || '#';
           // D078 · el botón "Actualizar ahora" solo se muestra si el release
@@ -1121,6 +1473,9 @@
 
   // ─── Estado de conexión (honesto, sin inventar "Pro"/tiers) ───
   async function checkConnection() {
+    // A-04 · el estado ANTERIOR, para avisar solo en el cambio: esto corre
+    // cada 20 segundos.
+    const previo = state.connection;
     try {
       const resp = await fetch('/health', { cache: 'no-cache' });
       if (resp.ok) {
@@ -1128,6 +1483,9 @@
         els.statusDot.classList.remove('offline');
         els.statusDot.classList.add('online');
         els.statusText.textContent = 'Backend local activo';
+        if (previo === 'offline') {
+          eirNotifyDesktop('El backend local volvió a responder.', { severity: 'success' });
+        }
         await checkOpencodeEstado();
         return;
       }
@@ -1137,6 +1495,10 @@
       els.statusDot.classList.remove('online');
       els.statusDot.classList.add('offline');
       els.statusText.textContent = 'Backend no responde';
+      if (previo !== 'offline') {
+        eirNotifyDesktop('El backend local dejó de responder. La app sigue mostrando lo que ya tenía guardado.',
+                         { severity: 'error' });
+      }
     }
   }
 

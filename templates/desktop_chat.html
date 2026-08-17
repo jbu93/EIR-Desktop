@@ -36,7 +36,10 @@
         </div>
         <div class="flex flex-col leading-tight min-w-0">
           <span class="font-bold text-lg text-primary tracking-tight truncate">EIR&nbsp;DR.</span>
-          <span id="sidebar-version" class="font-mono text-[10px] text-on-surface-variant opacity-70 tracking-wide">DESKTOP · SANDBOX v1.0.0</span>
+          <!-- Sin versión escrita a mano: cargarVersion() la pone desde /api/version,
+               que lee core_desktop.__version__. El literal que estaba aquí decía
+               v1.0.0 y llevaba varios releases mintiendo hasta que el JS cargaba. -->
+          <span id="sidebar-version" class="font-mono text-[10px] text-on-surface-variant opacity-70 tracking-wide">DESKTOP · SANDBOX</span>
         </div>
       </div>
 
@@ -87,29 +90,17 @@
             </div>
           </div>
 
-          <!-- F2/D097 · selector honesto de modo de inferencia -->
-          <div id="inference-mode-selector" class="flex flex-col gap-2 p-3 rounded-lg border border-outline-variant bg-surface-container-low">
-            <span class="font-label-caps text-[10px] text-on-surface-variant tracking-wide">MODO DE INFERENCIA</span>
-            <div class="flex flex-col gap-1.5">
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="inference-mode" value="cloud" checked class="w-4 h-4 accent-primary">
-                <span class="text-[12px] text-on-surface">Gratis en la nube <span class="text-primary font-mono text-[10px]">(límite 15/día)</span></span>
-              </label>
-              <label class="flex items-center gap-2 cursor-pointer">
-                <input type="radio" name="inference-mode" value="byok" class="w-4 h-4 accent-primary">
-                <span class="text-[12px] text-on-surface">BYOK avanzado <span class="text-primary font-mono text-[10px]">(tus propios modelos)</span></span>
-              </label>
-            </div>
-            <span id="inference-mode-status" class="font-mono text-[10px] text-on-surface-variant" hidden></span>
-          </div>
-
-          <!-- 2026-08-03 · selector de modelo (catálogo estático por tier+paradigma) -->
-          <div id="model-selector-box" class="flex flex-col gap-1.5 p-3 rounded-lg border border-outline-variant bg-surface-container-low">
-            <span class="font-label-caps text-[10px] text-on-surface-variant tracking-wide">MODELO</span>
-            <select id="model-select" class="w-full text-[12px] bg-surface-container rounded-lg px-2 py-1.5 border border-outline-variant text-on-surface">
-              <option value="">Auto · EIR decide</option>
-            </select>
-          </div>
+          <!-- A-06 · los controles de motor y modelo se MUDARON al panel de
+               configuración (botón ⚙ de la barra superior). Aquí queda solo el
+               resumen de lo que está activo: mostrar no es duplicar, tener el
+               mismo control en dos sitios sí. -->
+          <button type="button" id="config-resumen" class="w-full flex items-center justify-between gap-2 p-3 rounded-lg border border-outline-variant bg-surface-container-low hover:border-primary transition-colors text-left">
+            <span class="flex flex-col">
+              <span class="font-label-caps text-[10px] text-on-surface-variant tracking-wide">CONFIGURACIÓN</span>
+              <span class="text-[12px] text-on-surface" id="config-resumen-texto">Nube · Auto</span>
+            </span>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant">tune</span>
+          </button>
         </div>
 
         <p class="text-[11px] text-on-surface-variant opacity-70 leading-snug">
@@ -136,6 +127,11 @@
                   title="Con Modo plan activo, EIR presenta los pasos y pesos antes de ejecutar">
             <span class="material-symbols-outlined text-[14px]">checklist</span>
             Modo plan
+          </button>
+          <!-- A-11 · ayuda permanente: el usuario no técnico tiene que poder
+               encontrarla sin que nadie se la enseñe. -->
+          <button type="button" id="guia-btn" class="p-2 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant" aria-label="Cómo usar esta app" title="Cómo usar esta app">
+            <span class="material-symbols-outlined text-[20px]">help</span>
           </button>
           <button type="button" id="settings-btn" class="p-2 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant" aria-label="Configuración" title="Configuración (próximamente)">
             <span class="material-symbols-outlined text-[20px]">settings</span>
@@ -209,12 +205,57 @@
           <p class="max-w-md text-body-sm">EIR actuará sobre tu entorno local para este rol (archivos, agenda, contenido) en la Fase 2. Hoy este panel es un adelanto visual, no un mock con datos inventados.</p>
         </div>
 
+        <!-- Variante Recepción (A-08 · agenda real por el puente de datos B-01).
+             Aquí SÍ se muestran los nombres: es la pantalla del doctor, que ya
+             está autenticado y son sus pacientes. Lo que no cruza al modelo es
+             otra cosa (B-02). -->
+        <div id="cowork-recepcion" class="flex-1 flex flex-col overflow-hidden" hidden>
+          <div class="px-margin pt-6 pb-4 flex justify-between items-end shrink-0">
+            <div>
+              <h1 class="text-headline-lg text-primary font-bold leading-tight">Recepción · La agenda de hoy</h1>
+              <p class="text-on-surface-variant mt-1 text-body-sm max-w-xl opacity-80">Las citas reales de tu cuenta. Si no se pueden traer, esta pantalla lo dice — nunca muestra una agenda de ejemplo.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="date" id="agenda-fecha" class="text-[12px] bg-surface-container border border-outline-variant rounded-lg px-2 py-1.5 text-on-surface" aria-label="Fecha de la agenda">
+              <button type="button" id="agenda-recargar-btn" class="flex items-center gap-1.5 bg-primary text-on-primary px-3 py-1.5 rounded-lg font-label-sm font-bold hover:opacity-90">
+                <span class="material-symbols-outlined text-[16px]">refresh</span>
+                Actualizar
+              </button>
+            </div>
+          </div>
+          <div class="flex-1 px-margin pb-6 overflow-y-auto">
+            <div class="max-w-3xl">
+              <!-- Cargando -->
+              <div id="agenda-cargando" class="flex items-center gap-3 text-on-surface-variant text-body-sm py-8" hidden>
+                <span class="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
+                Consultando tu agenda…
+              </div>
+              <!-- No se pudo consultar (≠ no hay citas) -->
+              <div id="agenda-error" class="rounded-xl border border-error/30 bg-error/5 px-4 py-3 flex items-start gap-3" hidden>
+                <span class="material-symbols-outlined text-error text-[20px]">cloud_off</span>
+                <div>
+                  <p class="font-bold text-on-surface text-body-sm">No pude consultar la agenda</p>
+                  <p class="text-[12px] text-on-surface-variant mt-0.5" id="agenda-error-motivo"></p>
+                </div>
+              </div>
+              <!-- Sí se consultó y ese día no hay citas -->
+              <div id="agenda-vacia" class="text-center py-12 text-on-surface-variant" hidden>
+                <span class="material-symbols-outlined text-[48px] opacity-30 mb-2">event_available</span>
+                <p class="font-bold text-on-surface">No hay citas agendadas para este día</p>
+                <p class="text-body-sm mt-1">Esto es un dato de tu agenda, no un error.</p>
+              </div>
+              <!-- Las citas -->
+              <ul id="agenda-lista" class="flex flex-col gap-2" hidden></ul>
+            </div>
+          </div>
+        </div>
+
         <!-- Variante Laboratorio (STL / CAD) -->
         <div id="cowork-lab" class="flex-1 flex flex-col overflow-hidden" hidden>
           <div class="px-margin pt-6 pb-4 flex justify-between items-end shrink-0">
             <div>
               <h1 class="text-headline-lg text-primary font-bold leading-tight">Laboratorio · Gestión CAD/STL</h1>
-              <p class="text-on-surface-variant mt-1 text-body-sm max-w-xl opacity-80">Consulta al rol laboratorio con contexto de la ficha CAD/prótesis. El visor 3D y la telemetría de hardware llegan en Fase 2 (hoy no hay lector STL real).</p>
+              <p class="text-on-surface-variant mt-1 text-body-sm max-w-xl opacity-80">Consulta al rol laboratorio con contexto de la ficha CAD/prótesis. El visor 3D de archivos .stl ya funciona (100% local, three.js). No mostramos telemetría de hardware inventada (L4): sin sensores reales, sin cifras.</p>
             </div>
           </div>
           <div class="flex-1 px-margin pb-6 flex gap-gutter overflow-hidden">
@@ -282,13 +323,27 @@
       </section>
 
       <!-- ─── MODO AUTOMATIZACIONES ─── -->
-      <section id="panel-auto" class="mode-panel flex-1 flex flex-col items-center justify-center text-center px-10 text-on-surface-variant" aria-label="Automatizaciones del consultorio" hidden>
+      <section id="panel-auto" class="mode-panel flex-1 flex flex-col items-center justify-center text-center px-10 text-on-surface-variant overflow-y-auto py-8" aria-label="Automatizaciones del consultorio" hidden>
         <!-- §UI-2026-08-02 · antes auto_awesome (chispas genericas de Google AI,
              sin relacion con odontologia). schedule = cronogramas/recetas locales,
-             consistente con lo que este panel promete. -->
+             consistente con lo que este panel promete.
+             A-09 · el panel deja de ser un cartel: dice qué será, qué falta y qué
+             automatiza EIR HOY. No muestra recetas de ejemplo inventadas — sería
+             la primera mentira que lee alguien que acaba de instalar la app. -->
         <span class="material-symbols-outlined text-[64px] opacity-30 mb-4">schedule</span>
         <h3 class="text-headline-sm font-bold text-on-surface mb-2">Automatizaciones</h3>
-        <p class="max-w-md text-body-sm">Recetas locales (reportes, pedidos CAD, cronogramas) — requiere Fase 3 (editor + runner). Todavía no implementado.</p>
+        <p class="max-w-lg text-body-sm mb-6">Aquí vivirán las <b>recetas</b>: una instrucción que guardas una vez y disparas con un botón cuando la necesitas. <b>Todavía no está implementado</b> — no hay motor de recetas en el escritorio, y preferimos decírtelo antes que enseñarte ejemplos que no funcionan.</p>
+
+        <div class="max-w-lg w-full grid gap-3 text-left">
+          <div class="rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
+            <p class="font-label-caps text-[10px] text-primary font-bold tracking-wide">LO QUE EIR YA AUTOMATIZA HOY</p>
+            <p class="text-[12px] text-on-surface leading-snug mt-1">En tu cuenta web, no en esta app: el <b>recall de pacientes</b> (a quién recontactar y por qué, con el mensaje listo), los <b>recordatorios de cita</b> y el aviso cuando alguien pide una valoración por el portal.</p>
+          </div>
+          <div class="rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
+            <p class="font-label-caps text-[10px] text-primary font-bold tracking-wide">LA REGLA QUE HEREDARÁ</p>
+            <p class="text-[12px] text-on-surface leading-snug mt-1">EIR prepara; <b>el clic lo das tú</b>. Ninguna automatización le escribirá a un paciente por su cuenta: del otro lado hay una persona, y esa frontera no se negocia.</p>
+          </div>
+        </div>
       </section>
 
       <!-- Traza agéntica del modo Chat (colapsable). Sticky, no fixed con left calc. -->
@@ -404,6 +459,94 @@
       <p class="text-[10px] text-on-surface-variant mt-3 leading-snug">
         Esta aprobación vale una sola vez y solo para este plan exacto.
       </p>
+    </div>
+  </div>
+
+  <!-- A-06 · Panel de configuración REAL. El botón ⚙ imprimía "disponible
+       próximamente", frase que ya era falsa: estos ajustes existen y son
+       endpoints vivos. Los controles se MUDARON aquí desde la barra lateral;
+       no se copiaron. -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50" aria-hidden="true">
+    <div class="bg-surface-container-lowest border border-outline-variant rounded-2xl w-[480px] max-h-[85vh] flex flex-col soft-shadow">
+      <div class="flex items-start justify-between gap-4 p-6 pb-4 border-b border-outline-variant shrink-0">
+        <div>
+          <h3 class="text-headline-sm font-bold text-on-surface">Configuración</h3>
+          <p class="text-[12px] text-on-surface-variant mt-1 leading-snug">Cómo está trabajando EIR en este equipo ahora mismo.</p>
+        </div>
+        <button type="button" id="settings-close-btn" class="p-1.5 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant shrink-0" aria-label="Cerrar configuración">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-4">
+        <!-- F2/D097 · selector honesto de modo de inferencia (mudado del sidebar) -->
+        <div id="inference-mode-selector" class="flex flex-col gap-2">
+          <span class="font-label-caps text-[10px] text-primary font-bold tracking-wide">DE DÓNDE SALE LA INTELIGENCIA</span>
+          <div class="flex flex-col gap-1.5">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="inference-mode" value="cloud" checked class="w-4 h-4 accent-primary">
+              <span class="text-[12px] text-on-surface">Gratis en la nube <span class="text-primary font-mono text-[10px]">(tiene tope diario)</span></span>
+            </label>
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input type="radio" name="inference-mode" value="byok" class="w-4 h-4 accent-primary">
+              <span class="text-[12px] text-on-surface">BYOK avanzado <span class="text-primary font-mono text-[10px]">(tus propios modelos, con OpenCode)</span></span>
+            </label>
+          </div>
+          <span id="inference-mode-status" class="font-mono text-[10px] text-on-surface-variant" hidden></span>
+        </div>
+
+        <!-- 2026-08-03 · selector de modelo (catálogo real por tier+paradigma) -->
+        <div id="model-selector-box" class="flex flex-col gap-1.5">
+          <span class="font-label-caps text-[10px] text-primary font-bold tracking-wide">MODELO</span>
+          <select id="model-select" class="w-full text-[12px] bg-surface-container rounded-lg px-2 py-1.5 border border-outline-variant text-on-surface">
+            <option value="">Auto · EIR decide</option>
+          </select>
+        </div>
+
+        <!-- Diagnóstico real: lo que hoy solo se veía en letra chica o en ningún lado -->
+        <div class="flex flex-col gap-1.5 pt-1 border-t border-outline-variant">
+          <span class="font-label-caps text-[10px] text-primary font-bold tracking-wide">ESTA INSTALACIÓN</span>
+          <div class="flex justify-between text-[12px]">
+            <span class="text-on-surface-variant">Versión</span>
+            <span class="font-mono text-on-surface" id="settings-version">—</span>
+          </div>
+          <div class="flex justify-between text-[12px]">
+            <span class="text-on-surface-variant">Backend local</span>
+            <span class="font-mono text-on-surface" id="settings-backend">—</span>
+          </div>
+          <div class="flex justify-between text-[12px] gap-4">
+            <span class="text-on-surface-variant shrink-0">OpenCode</span>
+            <span class="font-mono text-on-surface text-right" id="settings-opencode">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-6 py-4 border-t border-outline-variant shrink-0">
+        <button type="button" id="settings-listo-btn" class="btn-primary w-full text-[12px] px-3 py-2.5">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- A-11 · Guía de uso. El texto NO vive aquí: lo sirve /api/shell/guia
+       (core_desktop/guia.py). Una sola fuente, imposible que la plantilla y el
+       catálogo se digan cosas distintas. -->
+  <div id="guia-modal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/50" aria-hidden="true">
+    <div class="bg-surface-container-lowest border border-outline-variant rounded-2xl w-[560px] max-h-[80vh] flex flex-col soft-shadow">
+      <div class="flex items-start justify-between gap-4 p-6 pb-4 border-b border-outline-variant shrink-0">
+        <div>
+          <h3 class="text-headline-sm font-bold text-on-surface">Cómo usar EIR DR. Desktop</h3>
+          <p class="text-[12px] text-on-surface-variant mt-1 leading-snug">
+            Lo que la app hace hoy — y lo que todavía no. Funciona sin conexión.
+          </p>
+        </div>
+        <button type="button" id="guia-close-btn" class="p-1.5 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant shrink-0" aria-label="Cerrar guía">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <div id="guia-contenido" class="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-3"></div>
+      <div class="px-6 py-4 border-t border-outline-variant shrink-0">
+        <button type="button" id="guia-listo-btn" class="btn-primary w-full text-[12px] px-3 py-2.5">Entendido</button>
+      </div>
     </div>
   </div>
 

@@ -85,6 +85,14 @@ a = Analysis(
         "core_desktop.agent_hooks",
         "core_desktop.plugin_registry",
         "core_desktop.workflow_orchestrator",
+        # v1.1.8 · misma familia: se importan DENTRO de funciones, asi que el
+        # analisis estatico de PyInstaller no los ve. Hoy solo usan libreria
+        # estandar, pero se declaran para que el dia que alguno necesite algo
+        # externo no se descubra en el equipo del doctor.
+        # Vigilado por tests/test_spec_imports_perezosos.py
+        "core_desktop.guia",
+        "core_desktop.cliente_datos_med",
+        "core_desktop.tools_consultorio",
         # Importados lazy por agente_loop
         "core.agente_loop",
         "core.autonomia",
