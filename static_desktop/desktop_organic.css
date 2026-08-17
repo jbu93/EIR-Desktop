@@ -134,11 +134,17 @@
 .btn-subtle:hover { background: #e3e3de; }
 
 /* ─── Mode switcher (Chat | Cowork | Automatizaciones) ───
-   Antes bg-primary completo (pesado). Ahora sutil: superficie elevada + texto
-   de acento, no un bloque de color solido. */
+   A-03: la pestaña activa usa el verde sólido de marca (mismo tratamiento
+   que .role-btn.active) — el gris anterior no se distinguía del inactivo
+   (queja del Soberano 2026-08-03). */
 .mode-btn { color: #42493e; background: transparent; border: none; cursor: pointer; }
 .mode-btn:hover { color: #154212; background: rgba(21, 66, 18, 0.04); }
-.mode-btn.active { background: #e8e8e3; color: #154212; font-weight: 700; }
+.mode-btn.active {
+  background: #154212;
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px rgba(21, 66, 18, 0.08);
+}
 
 /* ─── M-057/M-061 · toggle Modo plan ─── */
 #paradigma-plan-btn.active {

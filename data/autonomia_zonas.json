@@ -26,24 +26,6 @@
       "requiere_humano": false,
       "descripcion": "Stub en EIR Desktop. La consulta del directorio de profesionales requiere suscripción EIR DR. (https://eirdr.com)."
     },
-    "ver_protocolo": {
-      "zona": "clinica",
-      "efecto": "lectura",
-      "requiere_humano": false,
-      "descripcion": "Devuelve un protocolo clínico del catálogo curado. Solo lee."
-    },
-    "pulso_ecosistema": {
-      "zona": "administrativa",
-      "efecto": "lectura",
-      "requiere_humano": false,
-      "descripcion": "Stub en EIR Desktop. La telemetría de estado del sistema requiere suscripción EIR DR. (https://eirdr.com)."
-    },
-    "info_cad_protesis": {
-      "zona": "clinica",
-      "efecto": "lectura",
-      "requiere_humano": false,
-      "descripcion": "Stub en EIR Desktop. La información de CAD/prótesis requiere suscripción EIR DR. (https://eirdr.com). Informativa, no prescriptiva."
-    },
     "buscar_evidencia_cientifica": {
       "zona": "investigacion",
       "efecto": "lectura",
@@ -56,17 +38,41 @@
       "requiere_humano": false,
       "descripcion": "Stub en EIR Desktop. La consulta de normativa de salud (.gov.co) requiere suscripción EIR DR. (https://eirdr.com)."
     },
+    "capturar_pantalla_app": {
+      "zona": "producto",
+      "efecto": "lectura",
+      "requiere_humano": false,
+      "descripcion": "Captura la ventana de una app como PNG en memoria. Nunca se persiste ni se sube (L6)."
+    },
+    "consultar_agenda_del_dia": {
+      "zona": "administrativa",
+      "efecto": "lectura",
+      "requiere_humano": false,
+      "descripcion": "Consulta la agenda del dia del consultorio (via el puente de datos B-01). Devuelve horas, motivos y estados SIN nombres ni contacto de pacientes: esa PII no cruza al modelo (L6). EIR Desktop B-02."
+    },
+    "enviar_whatsapp_business": {
+      "zona": "producto",
+      "efecto": "escritura_irreversible",
+      "requiere_humano": true,
+      "descripcion": "Envía un mensaje por la app local WhatsApp Business sin API oficial. Anti-baneo (tope diario + intervalos) y verificación UI. Requiere confirmación humana explícita (D074)."
+    },
+    "escribir_texto_en": {
+      "zona": "producto",
+      "efecto": "escritura_irreversible",
+      "requiere_humano": true,
+      "descripcion": "Escribe texto como humano sobre el control activo de una app (puede ser PHI del paciente). Requiere confirmación humana explícita."
+    },
+    "info_cad_protesis": {
+      "zona": "clinica",
+      "efecto": "lectura",
+      "requiere_humano": false,
+      "descripcion": "Stub en EIR Desktop. La información de CAD/prótesis requiere suscripción EIR DR. (https://eirdr.com). Informativa, no prescriptiva."
+    },
     "leer_stl_local": {
       "zona": "clinica",
       "efecto": "lectura",
       "requiere_humano": false,
       "descripcion": "Lee metadatos de un STL local (vertices, bbox, volumen, nombre) sin subirlo a la nube. No interpreta geometria clinica. EIR Desktop Fase 2."
-    },
-    "listar_archivos_paciente": {
-      "zona": "clinica",
-      "efecto": "lectura",
-      "requiere_humano": false,
-      "descripcion": "Lista archivos .stl/.dcm/.pdf de una carpeta local que el doctor senala. Sin subir nada a la nube. EIR Desktop Fase 2."
     },
     "leer_texto_local": {
       "zona": "clinica",
@@ -80,29 +86,11 @@
       "requiere_humano": false,
       "descripcion": "Lista las ventanas de las aplicaciones del rol 360° abiertas (WhatsApp Business, Blender, Chitubox, Anycubic, CapCut). Solo lectura."
     },
-    "traer_al_frente": {
-      "zona": "producto",
-      "efecto": "escritura_reversible",
-      "requiere_humano": false,
-      "descripcion": "Trae al frente la ventana de una app abierta (reversible: no escribe ni envía)."
-    },
-    "escribir_texto_en": {
-      "zona": "producto",
-      "efecto": "escritura_irreversible",
-      "requiere_humano": true,
-      "descripcion": "Escribe texto como humano sobre el control activo de una app (puede ser PHI del paciente). Requiere confirmación humana explícita."
-    },
-    "capturar_pantalla_app": {
-      "zona": "producto",
+    "listar_archivos_paciente": {
+      "zona": "clinica",
       "efecto": "lectura",
       "requiere_humano": false,
-      "descripcion": "Captura la ventana de una app como PNG en memoria. Nunca se persiste ni se sube (L6)."
-    },
-    "enviar_whatsapp_business": {
-      "zona": "producto",
-      "efecto": "escritura_irreversible",
-      "requiere_humano": true,
-      "descripcion": "Envía un mensaje por la app local WhatsApp Business sin API oficial. Anti-baneo (tope diario + intervalos) y verificación UI. Requiere confirmación humana explícita (D074)."
+      "descripcion": "Lista archivos .stl/.dcm/.pdf de una carpeta local que el doctor senala. Sin subir nada a la nube. EIR Desktop Fase 2."
     },
     "listar_plantillas": {
       "zona": "producto",
@@ -110,11 +98,29 @@
       "requiere_humano": false,
       "descripcion": "Lista los nombres de las plantillas parametrizadas de la agenda (solo lectura)."
     },
+    "pulso_ecosistema": {
+      "zona": "administrativa",
+      "efecto": "lectura",
+      "requiere_humano": false,
+      "descripcion": "Stub en EIR Desktop. La telemetría de estado del sistema requiere suscripción EIR DR. (https://eirdr.com)."
+    },
     "render_plantilla": {
       "zona": "producto",
       "efecto": "lectura",
       "requiere_humano": false,
       "descripcion": "Resuelve una plantilla con datos de la agenda real. Fail-closed (L4): un placeholder sin resolver niega el render."
+    },
+    "traer_al_frente": {
+      "zona": "producto",
+      "efecto": "escritura_reversible",
+      "requiere_humano": false,
+      "descripcion": "Trae al frente la ventana de una app abierta (reversible: no escribe ni envía)."
+    },
+    "ver_protocolo": {
+      "zona": "clinica",
+      "efecto": "lectura",
+      "requiere_humano": false,
+      "descripcion": "Devuelve un protocolo clínico del catálogo curado. Solo lee."
     }
   }
 }

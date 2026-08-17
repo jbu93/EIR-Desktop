@@ -65,6 +65,46 @@ def roles():
     return jsonify(roles=list(_ROLES))
 
 
+@bp_desktop.get("/api/datos/agenda/dia")
+def datos_agenda_dia():
+    """§B-01 · La agenda del día del doctor, traída de su cuenta en la nube.
+
+    Es el primer dato real que el escritorio lee del producto. El contrato con
+    el frontend distingue tres estados, y esa distinción es el punto:
+
+        ok=True  + citas   → hay agenda
+        ok=True  + vacío   → NO hay citas ese día (dato real)
+        ok=False + motivo  → NO se pudo preguntar (sesión, red, límite)
+
+    "No hay citas" y "no pude preguntar" no se mezclan nunca: mezclarlas es
+    justo como una pantalla empieza a mentir.
+    """
+    try:
+        from .core_desktop.cliente_datos_med import ClienteDatosMed, DatosNoDisponibles
+    except ImportError:
+        from core_desktop.cliente_datos_med import ClienteDatosMed, DatosNoDisponibles
+    try:
+        datos = ClienteDatosMed().agenda_del_dia(request.args.get("fecha"))
+    except DatosNoDisponibles as e:
+        return jsonify(ok=False, motivo=e.motivo, codigo=e.codigo), 200
+    return jsonify(ok=True, **{k: v for k, v in datos.items() if k != "ok"}), 200
+
+
+@bp_desktop.get("/api/shell/guia")
+def guia_uso():
+    """A-11 · la guía de uso de la app, servida como datos.
+
+    Estática y sin red: la app tiene que poder explicarse con la máquina
+    desconectada. El contenido vive en ``core_desktop/guia.py`` (una sola
+    fuente, con arnés que la ancla a ``_ROLES``); aquí solo se sirve.
+    """
+    try:
+        from .core_desktop import guia
+    except ImportError:
+        from core_desktop import guia
+    return jsonify(guia.catalogo())
+
+
 def _mod_model_catalog():
     try:
         from .core_desktop import model_catalog

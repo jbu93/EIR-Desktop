@@ -206,6 +206,15 @@ def poblar_registro_completo() -> None:
     except ImportError:
         pass  # Si no está disponible, continúa
 
+    # B-02 · Lectura del consultorio real (pasa por el puente de datos y
+    # entrega al modelo la agenda SIN nombres de pacientes).
+    try:
+        from . import tools_consultorio
+        registrar("consultar_agenda_del_dia", tools_consultorio.consultar_agenda_del_dia,
+                  requiere_red=True, zona="administrativa")
+    except ImportError:
+        pass
+
     # Tools Fish Audio
     poblar_registro_fish_audio()
 
