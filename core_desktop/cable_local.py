@@ -173,6 +173,16 @@ def resolver_texto_final(lc, resultado, *, modelo: str, sistema: str,
     if texto_cloud is not None:
         return texto_cloud
     if hasattr(lc, "ultimo_texto_final"):
+        # §M-064 · Acá se perdía la causa real. Cuando la nube falla (401 sesión
+        # vencida, 402 límite diario, 429, red caída), el cliente YA construyó el
+        # aviso honesto —"tu sesión expiró"— y esta rama lo descartaba para
+        # devolver `resumen_para_narrar()`, que con traza vacía dice
+        # "No se ejecutó ninguna herramienta.": una frase escrita para el LLM,
+        # no para el doctor. Parecía un error del producto y ocultaba que lo
+        # único que hacía falta era volver a iniciar sesión.
+        aviso = getattr(lc, "ultimo_aviso_honesto", None)
+        if aviso:
+            return aviso
         return resultado.resumen_para_narrar()
     if resultado.pasos:
         texto = resultado.resumen_para_narrar()

@@ -39,6 +39,12 @@ class ClienteEirCloud:
         self.rol = rol
         self._token = (token or "").strip() or sesion.token()
         self.ultimo_texto_final: str | None = None
+        # §M-064 · El aviso honesto que se le debe al doctor cuando la nube no
+        # respondió (sesión vencida, límite diario, red caída). Antes se
+        # construía, se devolvía… y `cable_local.resolver_texto_final` lo tiraba
+        # a la basura para mostrar "No se ejecutó ninguna herramienta." — una
+        # frase escrita para el LLM. El doctor veía jerga en vez de la causa.
+        self.ultimo_aviso_honesto: str | None = None
         self.ultima_traza: list | None = None
         self.ultimo_credito: int | None = None
         self.chat = _ChatAdapter(self)
@@ -58,14 +64,23 @@ class ClienteEirCloud:
             return json.loads(r.read().decode("utf-8"))
 
     def _respuesta_honesta(self, motivo: str) -> _MockResponse:
-        """Fail-closed honesto (L2/L4): NO finge contenido del LLM."""
-        return _MockResponse({
-            "content": f"[EIR · cloud] {motivo}",
-            "tool_calls": None,
-        })
+        """Fail-closed honesto (L2/L4): NO finge contenido del LLM.
+
+        §M-064 · Además de devolverlo, lo GUARDA: es la única forma de que
+        sobreviva hasta la pantalla. `cable_local.resolver_texto_final` lo lee
+        antes de caer al resumen técnico de la traza.
+        """
+        texto = f"[EIR · cloud] {motivo}"
+        self.ultimo_aviso_honesto = texto
+        return _MockResponse({"content": texto, "tool_calls": None})
 
     def _llamar_inference(self, mensaje: str, historial: list,
                           tools_disponibles: list) -> _MockResponse:
+        # §M-064 · Estado por TURNO, no por instancia. Si el cliente se reusa y
+        # este turno falla, un texto (o un aviso) del turno anterior se
+        # presentaría como si fuera la respuesta de ahora.
+        self.ultimo_texto_final = None
+        self.ultimo_aviso_honesto = None
         if not self._token:
             return self._respuesta_honesta(
                 "inicia sesión (menú de sesión) para usar la inferencia cloud.")

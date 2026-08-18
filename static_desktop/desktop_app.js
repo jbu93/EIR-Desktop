@@ -813,7 +813,14 @@
     // FIX · core/contexto_chat._limpiar() exige la clave `content` (no `text`);
     // con `text` cada turno se descartaba en silencio y el chat no tenía
     // memoria real entre mensajes, en NINGÚN paradigma ni cliente.
+    // §M-064 · Lo que escribió la APP no se le devuelve al modelo como si lo
+    // hubiera dicho él. Pasó de verdad: tras un fallo de nube, el turno
+    // siguiente recibió "No se ejecutó ninguna herramienta." con role
+    // "assistant", y el modelo se disculpó y se puso a razonar sobre una frase
+    // que nunca escribió. Envenenar el historial con texto propio es peor que
+    // perder ese turno: contamina toda la conversación que sigue.
     const historialPrevio = (state.historyByRole[rol] || [])
+      .filter((t) => !t.sistema && !t.error)
       .slice(-10)
       .map((t) => ({ role: t.rol === 'usuario' ? 'user' : 'assistant', content: t.texto }));
 
@@ -877,14 +884,26 @@
         pintarSesion(state.sesion);
       }
       const texto = resultado.resumen || '(sin resumen; motivo_fin: ' + (resultado.motivo_fin || 'desconocido') + ')';
+      const pasos = resultado.pasos || [];
+      // §M-064 · Los avisos que escribe la app (sesión vencida, límite diario,
+      // nube caída) llevan este prefijo a propósito, en `cliente_cloud` y en
+      // `cable_local`. Es la marca que los distingue de una respuesta del
+      // modelo — si esa convención cambia, hay que cambiarla acá también.
+      const esAvisoDeLaApp = typeof texto === 'string' && texto.startsWith('[EIR ·');
       if (destino === 'chat') {
         pintarBurbuja('eir', texto);
-        pintarTraza(resultado.pasos || [], resultado.motivo_fin || '');
-        els.tracePanel.hidden = false;
+        pintarTraza(pasos, resultado.motivo_fin || '');
+        // §M-064 · Solo se muestra si hubo algo que trazar. Antes se mostraba
+        // SIEMPRE, y con cero pasos `pintarTraza` dibuja un placeholder que
+        // ocupa alto real: el panel quedaba anclado sobre el composer y lo
+        // dejaba apeñuscado. `renderMessagesForRole` ya tomaba la decisión
+        // contraria con cero pasos — por eso volver a tocar la pestaña del rol
+        // "arreglaba" el layout. Un solo estado, una sola regla.
+        els.tracePanel.hidden = pasos.length === 0;
       } else {
         pintarLabEntry('eir', texto);
       }
-      state.historyByRole[rol].push({ rol: 'eir', texto, pasos: resultado.pasos || [] });
+      state.historyByRole[rol].push({ rol: 'eir', texto, pasos, sistema: esAvisoDeLaApp });
       registrarConversacion(rol, mensaje);
 
       // M-063 · wizard de preguntas: el LLM pidió aclarar antes de presentar
