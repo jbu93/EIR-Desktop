@@ -122,5 +122,55 @@
       "requiere_humano": false,
       "descripcion": "Devuelve un protocolo clínico del catálogo curado. Solo lee."
     }
+  },
+  "roles": {
+    "odontologo": {
+      "zonas": [
+        "clinica",
+        "investigacion",
+        "administrativa",
+        "producto",
+        "audio",
+        "seguridad"
+      ],
+      "solo_lectura": false,
+      "descripcion": "El profesional duenio de la historia clinica. Control total: es el unico que responde legalmente por lo que se firma."
+    },
+    "recepcion": {
+      "zonas": [
+        "administrativa",
+        "audio"
+      ],
+      "solo_lectura": false,
+      "descripcion": "Agenda, recordatorios y triaje previo. NUNCA la zona clinica: agendar a un paciente no es leer su evolucion."
+    },
+    "laboratorio": {
+      "zonas": [
+        "producto"
+      ],
+      "solo_lectura": false,
+      "descripcion": "Tecnico dental: CAD, mallas STL y slicers. Recibe el escaneo, no el historial medico de quien lo produjo."
+    },
+    "marketing": {
+      "zonas": [
+        "producto"
+      ],
+      "solo_lectura": false,
+      "descripcion": "Genera piezas y copys. Fuera de la zona clinica por Ley 1581: el material publicitario jamas toca datos de un paciente."
+    },
+    "auxiliar": {
+      "zonas": [
+        "administrativa"
+      ],
+      "solo_lectura": false,
+      "descripcion": "Gabinete y bioseguridad: inventario, esterilizacion, armado de bandeja. Trabaja junto al doctor, no en lugar de el."
+    },
+    "gerencia": {
+      "zonas": [
+        "administrativa"
+      ],
+      "solo_lectura": true,
+      "descripcion": "Metricas y auditoria del consultorio. Mira y no toca: una decision administrativa con efecto la toma una persona."
+    }
   }
 }

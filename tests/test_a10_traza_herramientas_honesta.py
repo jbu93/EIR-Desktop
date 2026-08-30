@@ -39,7 +39,10 @@ def _cuerpo_pintar_traza() -> str:
 def test_el_llamador_pasa_motivo_fin_a_pintar_traza():
     # §M-064 · El patrón exigía la expresión inline `resultado.pasos || []`, que
     # es un detalle de implementación por debajo de lo que este test declara
-    # proteger: que `motivo_fin` viaje como 2º argumento.
+    # proteger: que `motivo_fin` viaje como 2º argumento. M-064 extrajo los pasos
+    # a una variable para poder decidir con ellos si se muestra el panel (antes se
+    # mostraba siempre y tapaba el composer), y eso rompía el match sin cambiar
+    # el comportamiento. Se acepta cualquiera de las dos formas.
     assert re.search(r"pintarTraza\(\s*(?:resultado\.pasos\s*\|\|\s*\[\]|pasos)\s*,"
                      r"\s*resultado\.motivo_fin", JS), (
         "el llamador debe pasar resultado.motivo_fin como 2º argumento"

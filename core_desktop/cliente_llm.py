@@ -13,8 +13,8 @@ El sandbox NO llama a eirdr.com (mock 100% offline). Este modulo:
   3. deja lista la transicion: en Fase 1 real, sustituir ``ClienteMockSandbox``
      por un HTTP client a ``eirdr.com/api/v1/inference`` con el mismo contract
 
-NOTA: NO usa la cadena resiliente Groq->NVIDIA->Google del producto propietario.
-El doc 02-arquitectura sugiere reusar esa cadena, pero la decision posterior del
+NOTA: NO usa ``core/llm_providers.ClienteResiliente``. El doc 02-arquitectura
+sugiere reusar la cadena Groq->NVIDIA->Google, pero la decision posterior del
 Soberano fue CERRAR la inferencia al backend cloud de EIR; por tanto el
 cliente local ya no replica la cadena, sino que habla contra el gateway EIR
 (siempre). El doc 02 queda supersedeado por el doc 09 en este punto.
@@ -53,6 +53,11 @@ CONTRATO_INFERENCE = {
         "credito_restante_hoy": 14,
         "tier": "FREEMIUM|PAGO",
         "version_prompt": "2026.07.30-odontologo",
+        # §M-079 · A donde ir por lo que EIR no ejecuta desde el escritorio.
+        # Solo rutas que el modelo NOMBRO y que el catalogo DECLARA (cruce),
+        # calculadas en el servidor: `core.capacidades_chat` no va en el bundle.
+        # Lista vacia cuando no hay nada que ofrecer, nunca ausente.
+        "enlaces": [{"titulo": "RIPS", "ruta": "/panel"}],
     },
     "errores": {
         401: "sesion expirada - relogar",

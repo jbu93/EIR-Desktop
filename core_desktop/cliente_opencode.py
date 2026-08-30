@@ -123,7 +123,10 @@ def _tier_permite_cloud() -> bool:
         return False
 
 
-def resolver_cliente(rol: str = "odontologo", paradigma: str = "build"):
+def resolver_cliente(rol: str = "odontologo", paradigma: str = "build",
+                     token_aprobacion: str | None = None,
+                     herramienta_aprobada: str | None = None,
+                     argumentos_aprobados: dict | None = None):
     """Devuelve el cliente LLM adecuado según los kill-switches (L10) y el
     tier real de la sesión (M-058, revertido por D098).
 
@@ -145,7 +148,13 @@ def resolver_cliente(rol: str = "odontologo", paradigma: str = "build"):
     """
     if _cloud_switch_activo() and _tier_permite_cloud():
         from core_desktop.cliente_cloud import ClienteEirCloud
-        return ClienteEirCloud(rol=rol)
+        # §M-071 · el token viaja al cliente cloud porque las tools de memoria
+        # de paciente se ejecutan ALLÁ: la nube es la que pide el permiso y la
+        # que tiene que recibir la respuesta. Los clientes locales no lo
+        # necesitan — su HITL lo resuelve el loop del propio escritorio.
+        return ClienteEirCloud(rol=rol, token_aprobacion=token_aprobacion,
+                               herramienta_aprobada=herramienta_aprobada,
+                               argumentos_aprobados=argumentos_aprobados)
     if not _switch_activo():
         from core_desktop.cliente_llm import ClienteMockSandbox
         return ClienteMockSandbox(rol=rol)

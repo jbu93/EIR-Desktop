@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import tempfile
+import sys
 import time
 import urllib.request
 import urllib.error
@@ -51,6 +52,30 @@ def _base_url() -> str:
 
 def version_actual() -> str:
     return __version__
+
+
+def corriendo_desde_fuente() -> bool:
+    """True si esto NO es un .exe empaquetado, sino el checkout del repo.
+
+    M-084 - EL BUG. `__version__` vale "1.0.0" en el repo privado, a proposito
+    (`ESTADO.md`): el numero del release publico se lleva aparte. Nadie lo
+    noto hasta que el TUI levanto su propio daemon DESDE EL FUENTE, y entonces
+    `estado()` comparo 1.0.0 contra el 1.1.9 publicado y concluyo que habia
+    actualizacion.
+
+    Resultado en la pantalla del Soberano: "Nueva version v1.1.9-beta (tienes
+    v1.0.0) - Descargar". Le estaba ofreciendo BAJAR de version al codigo que
+    estaba desarrollando, que va por delante de ese release.
+
+    Un checkout no es una instalacion vieja: es la fuente. No hay nada que
+    actualizar y el boton no deberia existir.
+
+    Se detecta con `sys.frozen`, que es lo que PyInstaller pone en el bundle.
+    Mismo patron que ya usa `core_desktop/terminal_tools.py:54` para decidir
+    donde vive el sandbox - no se inventa una segunda forma de preguntar lo
+    mismo.
+    """
+    return not getattr(sys, "frozen", False)
 
 
 def _claves(v: str):
@@ -280,6 +305,17 @@ def estado(force: bool = False) -> dict:
     ahora = time.time()
     if _ULTIMO_ESTADO and not force and (ahora - _ULTIMO_TS) < _CACHE_SEGUNDOS:
         return _ULTIMO_ESTADO
+
+    # M-084 - Desde el fuente no hay instalacion que actualizar. Se corta ANTES
+    # de salir a la red: preguntar por un release para despues descartarlo seria
+    # gastar una llamada y arriesgar un cartel a medio pintar.
+    if corriendo_desde_fuente():
+        res = {"ok": True, "motivo": "corriendo_desde_fuente",
+               "actual": version_actual(), "hay_actualizacion": False,
+               "desde_fuente": True,
+               "auto_update": _auto_update_activo()}
+        _ULTIMO_ESTADO, _ULTIMO_TS = res, ahora
+        return res
 
     try:
         req = urllib.request.Request(_base_url() + "/api/desktop/version",

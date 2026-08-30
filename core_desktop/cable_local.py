@@ -89,16 +89,24 @@ def _envolver(nombre: str, handler) -> Any:
     return _h
 
 
-def construir_ejecutores() -> dict[str, Any]:
+def construir_ejecutores(rol: str | None = None) -> dict[str, Any]:
     """Merge de ejecutores: web (TOOLS_EXEC, se conservan) + manos locales del
-    plugin_registry (Capa 1 dentro de cada handler). El local gana en colisión."""
+    plugin_registry (Capa 1 dentro de cada handler). El local gana en colisión.
+
+    §M-083 · Con `rol`, se recorta a lo que ese rol alcanza. `None` = todo, como
+    antes. Se recorta AQUI ademas del schema porque un ejecutor que existe es
+    un ejecutor invocable: si el modelo lo nombrara igual, tiene que no estar.
+    """
     web = dict(_importar_web().TOOLS_EXEC)
     reg = _registro()
     for nombre in reg.listar():
         handler = reg.obtener(nombre)
         if handler is not None:
             web[nombre] = _envolver(nombre, handler)
-    return web
+    if rol is None:
+        return web
+    from core import autonomia as A
+    return {n: h for n, h in web.items() if A.tool_visible_para(n, rol)}
 
 
 def _schema_local(nombre: str) -> dict:
@@ -118,18 +126,29 @@ def _schema_local(nombre: str) -> dict:
     return {"type": "object", "properties": {}}
 
 
-def construir_tools_schema() -> list[dict]:
+def construir_tools_schema(rol: str | None = None) -> list[dict]:
     """Esquemas de function-calling que recibe el LLM: los del web (intactos) +
     las tools locales registradas y declaradas en la matriz. Determinista
-    (ordenado) y fail-closed (nada fuera de la matriz se ofrece)."""
+    (ordenado) y fail-closed (nada fuera de la matriz se ofrece).
+
+    §M-083 · Con `rol`, el modelo recibe SOLO lo que ese rol alcanza — las del
+    web tambien, no solo las locales: una tool clinica servida desde el web es
+    igual de clinica. `None` = todo, como antes.
+    """
     from core import autonomia as A
 
     web = list(_importar_web().TOOLS_SCHEMA)
+    if rol is not None:
+        web = [e for e in web
+               if A.tool_visible_para(
+                   ((e.get("function") or {}).get("name") or e.get("name") or ""), rol)]
     reg = _registro()
     locales = []
     for nombre in sorted(reg.listar()):
         decl = A.REGISTRO.get(nombre)
         if not decl:
+            continue
+        if rol is not None and not A.tool_visible_para(nombre, rol):
             continue
         locales.append({
             "type": "function",

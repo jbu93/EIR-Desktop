@@ -22,6 +22,128 @@ from pathlib import Path
 import numpy as np
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# §M-069 · Frontera de archivos del paciente
+# ═══════════════════════════════════════════════════════════════════════════
+# EL AGUJERO QUE CIERRA. Las tres tools de abajo hacian `Path(ruta)` con la ruta
+# que pedia el LLM, sin mirar DONDE estaba. `leer_texto_local` validaba que el
+# archivo existiera, que no fuera PDF y que pesara menos de 256 KB — nunca el
+# lugar. Cualquier .txt de la maquina del doctor era legible: un `.env`, unas
+# credenciales, lo que fuera. Y estan declaradas `efecto: lectura`, asi que
+# corren SIN aprobacion humana.
+#
+# POR QUE NO SE USA `confinar_ruta` DEL SANDBOX DE CODIGO. Estas tools existen
+# para leer "una carpeta senalada por el doctor" (su propio docstring). Los
+# archivos del paciente no viven en `~/.eir_dr/sandbox`: viven donde el doctor
+# decida, y a veces en otra unidad. Confinarlas ahi romperia la funcion.
+#
+# LA REGLA. Una lista de carpetas autorizadas, leida EN TIEMPO DE LLAMADA (L10,
+# igual que `terminal_tools._raiz_sandbox`) para que cambiarla no exija
+# reiniciar. Y ademas, dentro de una carpeta autorizada, se niegan los archivos
+# y carpetas OCULTOS: ahi es donde viven `.env`, `.ssh`, `.aws` y `.claude`.
+
+_ENV_CARPETAS = "EIR_CARPETAS_PACIENTE"
+
+
+def _carpetas_autorizadas() -> list[Path]:
+    """Carpetas donde el doctor guarda archivos de pacientes.
+
+    `EIR_CARPETAS_PACIENTE` manda siempre (rutas separadas por os.pathsep). Sin
+    ella se toma la primera carpeta de Documentos que exista — asi el doctor
+    tipico no tiene que configurar nada y el flujo sigue funcionando igual.
+    """
+    crudo = os.environ.get(_ENV_CARPETAS, "").strip()
+    if crudo:
+        salida = []
+        for parte in crudo.split(os.pathsep):
+            parte = parte.strip()
+            if not parte:
+                continue
+            try:
+                salida.append(Path(parte).expanduser().resolve())
+            except Exception:            # noqa: BLE001 — una ruta mala no tumba las demas
+                continue
+        return salida
+
+    hogar = Path.home()
+    for nombre in ("Documents", "Documentos",
+                   "OneDrive/Documents", "OneDrive/Documentos"):
+        cand = hogar / nombre
+        if cand.is_dir():
+            return [cand.resolve()]
+    # §M-070 · Sin carpeta de Documentos NO se cae al $HOME entero. Esa
+    # "degradacion amable" autorizaba la carpeta de usuario COMPLETA a una tool
+    # que corre sin aprobacion humana: cualquier archivo no oculto del doctor
+    # quedaba legible. Fail-closed, y el error dice exactamente que hacer.
+    return []
+
+
+def _raiz_que_contiene(destino: Path, raices: list) -> "Path | None":
+    """La raiz autorizada bajo la que cae `destino`, o None."""
+    for raiz in raices:
+        try:
+            destino.relative_to(raiz)
+            return raiz
+        except ValueError:
+            continue
+    return None
+
+
+def _dentro_de_autorizadas(destino: Path) -> bool:
+    for raiz in _carpetas_autorizadas():
+        try:
+            destino.relative_to(raiz)
+            return True
+        except ValueError:
+            continue
+    return False
+
+
+def _tiene_parte_oculta(destino: Path) -> bool:
+    """¿Algun tramo de la ruta empieza con punto? Ahi viven los secretos."""
+    return any(parte.startswith(".") and parte not in (".", "..")
+               for parte in destino.parts)
+
+
+def confinar_a_carpetas_del_doctor(ruta: str) -> tuple[Path | None, dict | None]:
+    """(ruta_resuelta, None) si se permite; (None, error) si no.
+
+    Se resuelve ANTES de comparar: sin `resolve()`, un `..` en el medio burla
+    cualquier comparacion de prefijos.
+    """
+    try:
+        destino = Path(ruta).expanduser().resolve()
+    except Exception:                    # noqa: BLE001 — ruta sintacticamente rota
+        return None, {"ok": False, "motivo": "ruta_invalida", "ruta": ruta}
+
+    raices = _carpetas_autorizadas()
+    if not raices:
+        return None, {"ok": False, "motivo": "sin_carpetas_autorizadas",
+                      "detalle": f"no encontre tu carpeta de Documentos. Declara "
+                                 f"{_ENV_CARPETAS} con la ruta donde guardas los "
+                                 f"archivos de pacientes."}
+
+    raiz = _raiz_que_contiene(destino, raices)
+    if raiz is None:
+        permitidas = ", ".join(str(x) for x in raices)
+        return None, {"ok": False, "motivo": "fuera_de_carpetas_autorizadas",
+                      "detalle": f"solo leo dentro de: {permitidas}. "
+                                 f"Agrega otra en {_ENV_CARPETAS} si la necesitas."}
+
+    # §M-070 · Lo oculto se mira SOLO en el tramo BAJO la raiz autorizada. La
+    # primera version lo miraba en la ruta COMPLETA: si el doctor guardaba sus
+    # pacientes en una ruta con un tramo con punto (p. ej. Users/x/.consultorio/
+    # Pacientes), TODA lectura quedaba denegada — y el mensaje hablaba de
+    # credenciales, que no era el caso. Lo que hay que proteger es lo oculto
+    # DENTRO de su carpeta, no como se llame la carpeta.
+    relativa = destino.relative_to(raiz)
+    if _tiene_parte_oculta(relativa):
+        return None, {"ok": False, "motivo": "ruta_oculta_denegada",
+                      "detalle": "dentro de tu carpeta no leo archivos ni carpetas "
+                                 "que empiecen con punto (ahi viven credenciales)"}
+    return destino, None
+
+
 def leer_stl_local(ruta: str) -> dict:
     """Lee metadatos de un STL local sin subirlo a la nube.
 
@@ -29,7 +151,9 @@ def leer_stl_local(ruta: str) -> dict:
     bounding box, volumen y nombre del archivo. NO interpreta geometria
     clinica — solo mide la malla. L4: sin cifras inventadas.
     """
-    p = Path(ruta)
+    p, error = confinar_a_carpetas_del_doctor(ruta)   # §M-069
+    if error:
+        return error
     if not p.is_file():
         return {"ok": False, "motivo": "archivo_no_existe", "ruta": ruta}
     if p.suffix.lower() != ".stl":
@@ -88,7 +212,9 @@ def listar_archivos_paciente(carpeta: str) -> dict:
     Sin subir nada a la nube. Recorre solo el nivel inmediato (sin subdir)
     para evitar fuga de estructura. L6: no lee contenido, solo nombres.
     """
-    c = Path(carpeta)
+    c, error = confinar_a_carpetas_del_doctor(carpeta)   # §M-069
+    if error:
+        return error
     if not c.is_dir():
         return {"ok": False, "motivo": "carpeta_no_existe", "carpeta": carpeta}
 
@@ -121,7 +247,9 @@ def leer_texto_local(ruta: str) -> dict:
     plano UTF-8/latin-1, con tope defensivo (256 KB) para no inyectar megabytes
     en el contexto del chat. L8: limite calibrado a la capacidad del contexto.
     """
-    p = Path(ruta)
+    p, error = confinar_a_carpetas_del_doctor(ruta)   # §M-069
+    if error:
+        return error
     if not p.is_file():
         return {"ok": False, "motivo": "archivo_no_existe", "ruta": ruta}
 

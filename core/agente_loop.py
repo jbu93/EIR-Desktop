@@ -89,17 +89,56 @@ def habilitado_por_entorno() -> bool:
     return os.getenv("EIR_AGENTE_LOOP_ENABLED", "0").strip() in ("1", "true", "True", "si", "yes")
 
 
-def _verificar_frontera(herramienta: str, modo: str) -> tuple[bool, str]:
+# §M-071 · Los motivos de negación que un humano PUEDE levantar.
+#
+# No es lo mismo "esto no se hace" que "esto no se hace solo". `requiere_humano`
+# y `preferencia_del_doctor` son lo segundo: los dos significan que falta un sí,
+# no que la acción esté prohibida. El resto de los motivos (zona/efecto de la
+# matriz, sesión restringida, tool no declarada) son negativas de verdad y NINGÚN
+# token las levanta.
+#
+# `preferencia_del_doctor` estaba de más en `core/autonomia.py`, que documenta
+# —*"negar acá no mata la acción: el loop convierte esta negativa en una solicitud
+# HITL"*— una tercera vía que este loop no le daba: solo miraba `requiere_humano`.
+# El doctor que pedía "preguntame siempre antes de algo clínico" no conseguía que
+# le preguntaran: conseguía que le negaran. La preferencia hacía lo contrario de
+# lo que promete su nombre.
+MOTIVOS_QUE_UN_HUMANO_LEVANTA = frozenset({
+    "requiere_humano",
+    "preferencia_del_doctor",
+})
+
+
+def _verificar_frontera(herramienta: str, modo: str,
+                        sesion: dict | None = None,
+                        rol: str | None = None) -> tuple[bool, str]:
     """Consulta la frontera de autonomía (M-027/D048).
 
     Vive como función de módulo A PROPÓSITO: es el punto exacto que la prueba de
     mutación del arnés reemplaza para comprobar que, sin ella, el loop quedaría
     autorizado a escribir en la historia clínica.
 
-    Si el módulo de frontera no cargara, se niega (fail-closed)."""
+    Si el módulo de frontera no cargara, se niega (fail-closed).
+
+    §M-085 · `rol` — QUIEN pregunta, no QUE pregunta.
+
+    M-083 construyó la frontera de rol y la enchufó en UN sitio de dos:
+    `cable_local.py` recortaba el esquema del escritorio, y esta función —el
+    único punto por el que pasa CADA herramienta del loop— no lo miraba. Como
+    `/api/v1/inference` corre este mismo loop, en el camino de la nube el rol
+    del consultorio volvía a ser lo que era antes de M-083: una sugerencia en
+    un prompt. Una sesión de `recepcion` recibía las cuatro tools clínicas de
+    memoria de paciente, incluida `olvidar_del_paciente`, que es irreversible.
+
+    Familia F1, la de siempre: construido, y sin cable a la segunda superficie.
+
+    Opcional y con default `None`, que decide EXACTAMENTE como antes
+    (`autonomia.py:218`): ningún llamador actual cambia de comportamiento (L17).
+    """
     try:
         from core import autonomia
-        return autonomia.puede_ejecutar(herramienta, modo=modo)
+        return autonomia.puede_ejecutar(herramienta, modo=modo, sesion=sesion,
+                                        rol=rol)
     except Exception:                 # noqa: BLE001 — sin frontera legible, no hay permiso
         return False, "frontera_no_disponible"
 
@@ -154,6 +193,26 @@ def _verificar_aprobacion(herramienta: str, argumentos: dict, token: str) -> boo
         return bool(hitl.verificar_aprobacion(token, herramienta, args))
     except Exception:                 # noqa: BLE001 — fail-closed: ante la duda, no
         return False
+
+
+def _observar_denegacion(sesion: dict | None, herramienta: str) -> None:
+    """Le cuenta al detector de anomalias que la frontera nego algo.
+
+    §M-070 · Sin esto, `anomalias.py` existia y NADIE lo alimentaba: la rafaga de
+    denegaciones —la senal mas barata de alguien tanteando por donde colarse—
+    nunca se veia. El code-review lo cazo: "nada en produccion importa
+    core/seguridad". Es la familia F1, construir y no enchufar.
+
+    Nunca lanza: la telemetria de seguridad no puede tumbar una consulta clinica.
+    """
+    uid = (sesion or {}).get("user_id")
+    if not uid:
+        return
+    try:
+        from core.seguridad import anomalias
+        anomalias.observar(str(uid), "denegacion", referencia=str(herramienta)[:40])
+    except Exception:                 # noqa: BLE001
+        pass
 
 
 def _auditar(paso: Paso) -> None:
@@ -229,6 +288,7 @@ def _ejecutar_con_reintento(fn, argumentos: dict, paso: Paso) -> bool:
 
 
 def ejecutar(lc, modelo: str, mensaje: str, historial: list, *,
+             sesion: dict | None = None,
              ejecutores: dict | None = None,
              sistema: str = "",
              max_pasos: int | None = None,
@@ -245,7 +305,8 @@ def ejecutar(lc, modelo: str, mensaje: str, historial: list, *,
              token_plan: str | None = None,
              tools_delegables: set[str] | None = None,
              preguntas_hechas: int = 0,
-             max_preguntas: int | None = None) -> Resultado:
+             max_preguntas: int | None = None,
+             rol: str | None = None) -> Resultado:
     """Corre la cadena de herramientas dentro del presupuesto y de la frontera.
 
     `lc` y `ejecutores` son inyectables: el arnés y los tests pasan dobles y así el
@@ -354,8 +415,8 @@ def ejecutar(lc, modelo: str, mensaje: str, historial: list, *,
             paso = Paso(n=n, herramienta=herramienta, argumentos=argumentos)
             # Frontera por paso (D048) + M-055 tercera vía: las escrituras
             # irreversibles siguen exigiendo su propio HITL (default L2).
-            permitido, motivo = _verificar_frontera(herramienta, modo)
-            if not permitido and motivo == "requiere_humano":
+            permitido, motivo = _verificar_frontera(herramienta, modo, sesion, rol)
+            if not permitido and motivo in MOTIVOS_QUE_UN_HUMANO_LEVANTA:
                 if _verificar_aprobacion(herramienta, argumentos, token_aprobacion or ""):
                     permitido, motivo = True, "aprobado_por_humano"
                 elif r.aprobacion_pendiente is None:
@@ -364,6 +425,7 @@ def ejecutar(lc, modelo: str, mensaje: str, historial: list, *,
                 paso.ok, paso.motivo = False, motivo
                 r.pasos.append(paso)
                 _auditar(paso)
+                _observar_denegacion(sesion, herramienta)
                 continue
             fn = (ejecutores or {}).get(herramienta)
             if fn is None:
@@ -472,13 +534,15 @@ def ejecutar(lc, modelo: str, mensaje: str, historial: list, *,
             # M-057 · fase plan: frontera compuesta (solo-lectura ∩ frontera normal).
             permitido, motivo = _modo_plan().puede_ejecutar_plan(herramienta, modo)
         else:
-            permitido, motivo = _verificar_frontera(herramienta, modo)
+            permitido, motivo = _verificar_frontera(herramienta, modo, sesion, rol)
 
-        # M-055 · tercera vía para `requiere_humano`: si el doctor ya aprobó
-        # ESTA llamada con ESTOS argumentos, el paso procede. La frontera NO se
-        # toca (sigue diciendo que no por sí sola): lo que cambia es que existe
-        # una autorización humana explícita, de un solo uso, que la levanta.
-        if not permitido and motivo == "requiere_humano":
+        # M-055 · tercera vía: si el doctor ya aprobó ESTA llamada con ESTOS
+        # argumentos, el paso procede. La frontera NO se toca (sigue diciendo que
+        # no por sí sola): lo que cambia es que existe una autorización humana
+        # explícita, de un solo uso, que la levanta.
+        # §M-071 · el conjunto de motivos levantables se declara arriba, en vez de
+        # comparar contra una cadena suelta en dos lugares distintos del archivo.
+        if not permitido and motivo in MOTIVOS_QUE_UN_HUMANO_LEVANTA:
             if _verificar_aprobacion(herramienta, argumentos, token_aprobacion or ""):
                 permitido, motivo = True, "aprobado_por_humano"
             elif r.aprobacion_pendiente is None:

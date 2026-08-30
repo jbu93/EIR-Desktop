@@ -11,8 +11,19 @@ const path = require("path");
 
 module.exports = {
   darkMode: "class",
+  // §M-084 · El escáner de Tailwind solo lee lo que se le apunta acá. Hasta hoy
+  // solo miraba las plantillas, y `desktop_app.js` construye buena parte del DOM
+  // con `className = '...'`: las filas de la agenda, los bloques de Cowork, el
+  // punto de estado de conexión. Toda clase que viviera SOLO en el JS no se
+  // compilaba nunca — daba igual cuántas veces se reconstruyera el bundle.
+  //
+  // Ocho estaban así en producción (`w-14`, `w-16`, `text-title-md`, `mt-1.5`,
+  // `w-2.5`, `h-2.5`, `text-outline`, `font-semibold`), y `text-title-md` es el
+  // título de cada bloque de Cowork — o sea, de los paneles nuevos de marketing,
+  // auxiliar y gerencia también.
   content: [
     path.join(__dirname, "..", "templates").split(path.sep).join("/") + "/**/*.html",
+    path.join(__dirname, "..", "static_desktop", "desktop_app.js").split(path.sep).join("/"),
   ],
   theme: {
     extend: {
@@ -105,6 +116,17 @@ module.exports = {
         "headline-md": ["32px", { lineHeight: "40px", fontWeight: "700" }],
         "label-md": ["14px", { lineHeight: "20px", letterSpacing: "0.01em", fontWeight: "600" }],
         "body-lg": ["18px", { lineHeight: "28px", fontWeight: "400" }],
+        // §M-084 · `title-md` faltaba. Esta escala sigue Material 3 y tenía los
+        // escalones `label`, `body` y `headline`, pero NO el de `title` — y
+        // `desktop_app.js:742` usa `text-title-md` en el título de cada bloque de
+        // Cowork desde M-076. O sea que esa clase nunca existió: los títulos
+        // vienen renderizando como un `<h2>` por defecto del navegador.
+        //
+        // Se define en vez de borrar el uso porque la intención del código es
+        // clara y el hueco es del sistema de diseño, no del que lo usó. Valor de
+        // M3 title-medium (16px/24px); el `font-bold` que ya lleva la línea manda
+        // sobre el peso de acá.
+        "title-md": ["16px", { lineHeight: "24px", fontWeight: "600" }],
       },
     },
   },

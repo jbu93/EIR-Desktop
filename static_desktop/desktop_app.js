@@ -85,31 +85,16 @@
   const el = (id) => document.getElementById(id);
 
   /**
-   * Mapa de elementos del DOM, tipado una sola vez aquí (en vez de castear
-   * cada acceso disperso en el archivo). Los tipos concretos vienen del tag
-   * real en desktop_chat.html — `el()` solo sabe HTMLElement|null, por eso
-   * cada propiedad que necesita .value/.disabled/.href/.requestSubmit() se
-   * anota con su subtipo real.
-   * @type {{
-   *   modeBtns: () => HTMLElement[], roleBtns: () => HTMLElement[],
-   *   panelChat: HTMLElement, panelCowork: HTMLElement, panelAuto: HTMLElement,
-   *   coworkGeneric: HTMLElement, coworkLab: HTMLElement,
-   *   messages: HTMLElement, welcome: HTMLElement,
-   *   chatForm: HTMLFormElement, chatInput: HTMLTextAreaElement, sendBtn: HTMLButtonElement,
-   *   tracePanel: HTMLElement, traceContent: HTMLElement,
-   *   labForm: HTMLFormElement, labInput: HTMLInputElement, labStream: HTMLElement,
-   *   statusDot: HTMLElement, statusText: HTMLElement,
-   *   historyList: HTMLElement, historyEmpty: HTMLElement, clearHistoryBtn: HTMLButtonElement,
-   *   footerRoleLabel: HTMLElement, settingsBtn: HTMLButtonElement,
-   *   sessionLoggedOut: HTMLElement, sessionLoggedIn: HTMLElement,
-   *   sessionUser: HTMLElement, sessionCredito: HTMLElement,
-   *   sessionLoginBtn: HTMLButtonElement, sessionLogoutBtn: HTMLButtonElement,
-   *   loginModal: HTMLElement, loginForm: HTMLFormElement,
-   *   loginEmail: HTMLInputElement, loginPassword: HTMLInputElement,
-   *   loginError: HTMLElement, loginSubmitBtn: HTMLButtonElement, loginCancelBtn: HTMLButtonElement,
-   *   updateBanner: HTMLElement, updateText: HTMLElement, updateLink: HTMLAnchorElement,
-   *   paradigmaPlanBtn: HTMLButtonElement,
-   * }}
+   * Mapa de elementos del DOM. Cada propiedad que necesita
+   * .value/.disabled/.href/.requestSubmit() lleva su subtipo real anotado en
+   * SU PROPIA LINEA, abajo; el resto queda como HTMLElement.
+   *
+   * M-075 · Aca vivia un `@type {{...}}` que declaraba el objeto entero. Se
+   * quito porque llevaba 36 propiedades de atraso: cada mision agregaba un
+   * elemento al literal y nadie tocaba la anotacion, asi que el candado de
+   * tipos reportaba 87 errores sobre codigo que en runtime funciona bien.
+   * El tipo ahora se INFIERE del literal, y un tipo inferido no se puede
+   * desactualizar. Cero cambio de runtime: esto era un comentario.
    */
   const els = {
     modeBtns: () => /** @type {HTMLElement[]} */ (Array.from(document.querySelectorAll('.mode-btn'))),
@@ -119,6 +104,31 @@
     panelAuto: el('panel-auto'),
     coworkGeneric: el('cowork-generic'),
     coworkLab: el('cowork-lab'),
+    // M-076 · panel de datos generico (lo llena COWORK_POR_ROL)
+    coworkDatos: el('cowork-datos'),
+    cdTitulo: el('cd-titulo'),
+    cdSub: el('cd-sub'),
+    cdBloques: el('cd-bloques'),
+    cdRecargarBtn: /** @type {HTMLButtonElement} */ (el('cd-recargar-btn')),
+    cdExtraRecepcion: el('cd-extra-recepcion'),
+    cdExtraLab: el('cd-extra-lab'),
+    cdExtraAuto: el('cd-extra-auto'),
+    // A-09 · Recetas (instrucción guardada + rol que la ejecuta)
+    recetasRolLabel: el('recetas-rol-label'),
+    recetasRecargarBtn: /** @type {HTMLButtonElement} */ (el('recetas-recargar-btn')),
+    recetasCargando: el('recetas-cargando'),
+    recetasError: el('recetas-error'),
+    recetasErrorMotivo: el('recetas-error-motivo'),
+    recetasApagado: el('recetas-apagado'),
+    recetasCuerpo: el('recetas-cuerpo'),
+    recetasVacio: el('recetas-vacio'),
+    recetasListaWrap: el('recetas-lista-wrap'),
+    recetasLista: el('recetas-lista'),
+    recetasForm: /** @type {HTMLFormElement} */ (el('recetas-form')),
+    recetasNombre: /** @type {HTMLInputElement} */ (el('recetas-nombre')),
+    recetasInstruccion: /** @type {HTMLTextAreaElement} */ (el('recetas-instruccion')),
+    recetasFormError: el('recetas-form-error'),
+    recetasGuardarBtn: /** @type {HTMLButtonElement} */ (el('recetas-guardar-btn')),
     messages: el('messages'),
     welcome: el('welcome-message'),
     chatForm: /** @type {HTMLFormElement} */ (el('chat-form')),
@@ -159,12 +169,12 @@
     updateProgressText: el('update-progress-text'),
     updateModal: el('update-modal'),
     updateModalVersion: el('update-modal-version'),
-    updateConfirmBtn: el('update-confirm-btn'),
-    updateCancelBtn: el('update-cancel-btn'),
+    updateConfirmBtn: /** @type {HTMLButtonElement} */ (el('update-confirm-btn')),
+    updateCancelBtn: /** @type {HTMLButtonElement} */ (el('update-cancel-btn')),
     sidebarVersion: el('sidebar-version'),
     inferenceModeSelector: el('inference-mode-selector'),
-    inferenceModeCloud: () => document.querySelector('input[name="inference-mode"][value="cloud"]'),
-    inferenceModeByok: () => document.querySelector('input[name="inference-mode"][value="byok"]'),
+    inferenceModeCloud: () => /** @type {HTMLInputElement} */ (document.querySelector('input[name="inference-mode"][value="cloud"]')),
+    inferenceModeByok: () => /** @type {HTMLInputElement} */ (document.querySelector('input[name="inference-mode"][value="byok"]')),
     inferenceModeStatus: el('inference-mode-status'),
     paradigmaPlanBtn: /** @type {HTMLButtonElement} */ (el('paradigma-plan-btn')),
     modelSelect: /** @type {HTMLSelectElement} */ (el('model-select')),
@@ -261,6 +271,10 @@
     // cualquiera de las dos salidas (la X y el botón «Entendido»).
     // A-08 · la agenda se recarga a mano o al cambiar de día
     els.agendaRecargarBtn.addEventListener('click', cargarAgenda);
+    els.cdRecargarBtn.addEventListener('click', cargarPanelDatos);
+    // A-09 · recetas
+    els.recetasRecargarBtn.addEventListener('click', cargarRecetas);
+    els.recetasForm.addEventListener('submit', onGuardarReceta);
     els.agendaFecha.addEventListener('change', cargarAgenda);
 
     els.guiaBtn.addEventListener('click', () => abrirGuia());
@@ -444,6 +458,13 @@
     els.tracePanel.hidden = mode !== 'chat' || !els.traceContent.childElementCount;
 
     if (mode === 'cowork') updateCoworkVariant();
+    // M-076 - el panel de Automatizaciones deja de ser un cartel: muestra las
+    // automatizaciones REALES de la cuenta. La regla no cambia — EIR prepara,
+    // el clic lo da el doctor — pero ahora se ve lo que hay preparado.
+    if (mode === 'auto') {
+      cargarAutomatizaciones();
+      cargarRecetas();          // A-09 · recetas del rol activo
+    }
   }
 
   function switchRole(role) {
@@ -452,6 +473,9 @@
     els.roleBtns().forEach((btn) => btn.classList.toggle('active', btn.dataset.role === role));
     updateRoleUI();
     if (state.mode === 'cowork') updateCoworkVariant();
+    // A-09 · las recetas son por rol: cambiar de rol con el panel abierto
+    // tiene que refrescar la lista, no dejar la del rol anterior a la vista.
+    if (state.mode === 'auto') cargarRecetas();
     renderMessagesForRole();
   }
 
@@ -467,6 +491,21 @@
     els.coworkLab.classList.toggle('flex', isLab);
     els.coworkRecepcion.hidden = !isRecepcion;
     els.coworkRecepcion.classList.toggle('flex', isRecepcion);
+    // M-076 - el panel de datos generico atiende a los roles declarados en
+    // COWORK_POR_ROL. El cartel 'Fase 2' solo queda para los que todavia no
+    // tienen lecturas: es honesto mientras sea cierto.
+    const tieneDatos = !!COWORK_POR_ROL[state.role];
+    els.coworkDatos.hidden = !tieneDatos;
+    els.coworkDatos.classList.toggle('flex', tieneDatos);
+    els.coworkGeneric.hidden = isLab || isRecepcion || tieneDatos;
+    // El atributo hidden NO tapa un elemento con display:flex de una clase.
+    // cowork-generic nace con `flex` fija y nadie se la quitaba nunca, asi que
+    // el cartel "Fase 2" se pintaba ENCIMA del panel real: en la captura del
+    // Soberano, Recepcion mostraba la agenda de verdad Y el cartel a la vez.
+    // Los otros paneles ya lo resolvian con este mismo toggle; este se colo.
+    els.coworkGeneric.classList.toggle('flex', !(isLab || isRecepcion || tieneDatos));
+    if (tieneDatos) cargarPanelDatos();
+    cargarBloquesExtra();
     if (isLab && window.EIR_STL_VIEWER) {
       // retardo para que el layout asiente y el canvas tenga tamaño real
       requestAnimationFrame(() => requestAnimationFrame(() => window.EIR_STL_VIEWER.init()));
@@ -540,6 +579,732 @@
     _agendaEstado({ lista: true });
   }
 
+
+  // ─── §M-076 · Los paneles Cowork con datos reales ───
+  //
+  // Hasta hoy, 3 de los 4 roles mostraban un cartel que decía "Fase 2, esto es
+  // un adelanto visual". El puente de datos (`cliente_datos_med.py`) YA existía
+  // y llegaba a UNA sola lectura. No había que construir el producto otra vez:
+  // había que enchufarlo. Es la familia F1 a escala de panel.
+  //
+  // Cada bloque hereda los CUATRO estados de la agenda (A-08), y por la misma
+  // razón: "no pude preguntar" y "no hay nada" no son lo mismo. Confundirlos le
+  // diría al doctor que no tiene trabajo pendiente cuando se le cayó la sesión.
+  //
+  // Las filas se arman con createElement + textContent, NUNCA con innerHTML:
+  // por acá viajan nombres de pacientes y diagnósticos.
+
+  const COWORK_POR_ROL = {
+    odontologo: {
+      titulo: 'Odontólogo · Tu trabajo abierto',
+      sub: 'Lo que falta por cerrar, traído de tu cuenta. Para editar una historia EIR te lleva a la web: no hay dos sitios que puedan cerrarla.',
+      bloques: [
+        {
+          titulo: 'Historias sin cerrar',
+          lectura: 'historias',
+          lista: (d) => (d.historias || []).filter((h) => !h.cerrada),
+          vacio: 'No tienes historias abiertas. Están todas cerradas.',
+          fila: (h) => ({
+            izq: String(h.id || '').slice(0, 8) || '—',
+            titulo: h.diagnostico || 'Sin diagnóstico registrado',
+            sub: 'Última actualización: ' + String(h.actualizado_en || '—').slice(0, 10),
+            chip: 'abierta',
+          }),
+        },
+        {
+          titulo: 'Próximos controles de ortodoncia',
+          lectura: 'ortodoncia',
+          lista: (d) => d.proximos_controles || [],
+          vacio: 'No hay controles de ortodoncia agendados.',
+          fila: (c) => ({
+            izq: String(c.proxima_cita || '—').slice(5),
+            titulo: 'Historia ' + String(c.hc_id || '').slice(0, 8),
+            sub: 'Control programado para ' + (c.proxima_cita || '—'),
+            chip: 'control',
+          }),
+        },
+      ],
+    },
+    // ─── §M-084 · Los tres roles que veían el cartel "Fase 2" ───
+    //
+    // No es que la Fase 2 no se activó: se activó POR ROL. `laboratorio` y
+    // `recepcion` tienen panel propio, `odontologo` este genérico, y `marketing`
+    // nunca tuvo. `auxiliar` y `gerencia` tampoco, porque nacieron en M-083 — ese
+    // hueco lo agrandé yo al sumarlos sin panel.
+    //
+    // Ninguno agrega una lectura nueva: todas ya están en la LISTA BLANCA de
+    // `/api/datos/<nombre>`, que no se toca.
+
+    marketing: {
+      titulo: 'Marketing · El pulso, sin la ficha',
+      sub: 'Cuánta gente hay para recontactar y cuántas solicitudes entraron. Cifras, nunca nombres: el material publicitario no toca datos de un paciente (Ley 1581, y la frontera de rol de M-083 deja lo clínico fuera de marketing).',
+      bloques: [
+        {
+          titulo: 'Pacientes por recontactar',
+          lectura: 'recall',
+          // Se devuelve UNA fila con el conteo, nunca los registros. La fila que
+          // se pinta solo lleva un número: no hay forma de que un nombre llegue a
+          // la pantalla aunque el backend lo mande.
+          lista: (d) => {
+            const n = (d.candidatos || d.recall || []).length;
+            return n ? [{ n }] : [];
+          },
+          vacio: 'Nadie pendiente de recontacto hoy.',
+          fila: (x) => ({
+            izq: String(x.n),
+            titulo: x.n === 1 ? 'una persona por recontactar' : x.n + ' personas por recontactar',
+            sub: 'El mensaje listo y a quién va, en tu cuenta web.',
+            chip: 'total',
+          }),
+        },
+        {
+          titulo: 'Solicitudes del portal',
+          lectura: 'solicitudes',
+          lista: (d) => {
+            const n = (d.solicitudes || []).length;
+            return n ? [{ n }] : [];
+          },
+          vacio: 'Sin solicitudes nuevas por el portal.',
+          fila: (x) => ({
+            izq: String(x.n),
+            titulo: x.n === 1 ? 'una solicitud de valoración' : x.n + ' solicitudes de valoración',
+            sub: 'Quién y cómo contactarlo, en tu cuenta web.',
+            chip: 'total',
+          }),
+        },
+      ],
+    },
+
+    auxiliar: {
+      titulo: 'Auxiliar · Lo que hay que alistar',
+      sub: 'La agenda de hoy por hora y procedimiento — que es lo que define qué bandeja se arma. El nombre del paciente está en el panel del consultorio; acá no hace falta.',
+      bloques: [
+        {
+          titulo: 'Citas de hoy',
+          lectura: 'agenda/dia',
+          lista: (d) => d.citas || [],
+          vacio: 'No hay citas agendadas para hoy.',
+          // `paciente_nombre` viene en el dato y NO se usa, a propósito.
+          fila: (c) => ({
+            izq: c.hora || '—',
+            titulo: c.motivo || 'Sin motivo registrado',
+            sub: 'Alistar según el procedimiento',
+            chip: 'cita',
+          }),
+        },
+      ],
+    },
+
+    gerencia: {
+      titulo: 'Gerencia · Cómo va el consultorio',
+      sub: 'Agregados, no fichas. Es el único rol de solo lectura: mira y no toca, y una decisión con efecto la toma una persona.',
+      bloques: [
+        {
+          titulo: 'Historias pendientes de cerrar',
+          lectura: 'historias',
+          lista: (d) => {
+            const n = (d.historias || []).filter((h) => !h.cerrada).length;
+            return n ? [{ n }] : [];
+          },
+          vacio: 'No hay historias abiertas. Están todas cerradas.',
+          fila: (x) => ({
+            izq: String(x.n),
+            titulo: x.n === 1 ? 'una historia sin cerrar' : x.n + ' historias sin cerrar',
+            sub: 'Una historia abierta es una glosa esperando (Res. 1995/1999).',
+            chip: 'abiertas',
+          }),
+        },
+        {
+          titulo: 'Órdenes de laboratorio en curso',
+          lectura: 'ordenes',
+          // `ordenes` trae `paciente_nombre`; acá solo se cuenta por estado.
+          lista: (d) => {
+            const abiertas = (d.ordenes || []).filter((o) => o.estado !== 'entregado');
+            return abiertas.length ? [{ n: abiertas.length }] : [];
+          },
+          vacio: 'No hay órdenes de laboratorio en curso.',
+          fila: (x) => ({
+            izq: String(x.n),
+            titulo: x.n === 1 ? 'una orden sin entregar' : x.n + ' órdenes sin entregar',
+            sub: 'El detalle de cada una, en el rol Laboratorio.',
+            chip: 'en curso',
+          }),
+        },
+      ],
+    },
+  };
+
+  /** Un bloque del panel: cabecera + los cuatro estados. Devuelve sus nodos. */
+  function _construirBloque(cfg) {
+    const caja = document.createElement('section');
+
+    const h = document.createElement('h2');
+    h.className = 'text-title-md font-bold text-on-surface mb-3';
+    h.textContent = cfg.titulo;
+    caja.appendChild(h);
+
+    const cargando = document.createElement('div');
+    cargando.className = 'flex items-center gap-3 text-on-surface-variant text-body-sm py-6';
+    cargando.textContent = 'Consultando…';
+
+    const error = document.createElement('div');
+    error.className = 'rounded-xl border border-error/30 bg-error/5 px-4 py-3';
+    error.hidden = true;
+    const errorTitulo = document.createElement('p');
+    errorTitulo.className = 'font-bold text-on-surface text-body-sm';
+    errorTitulo.textContent = 'No pude consultar este dato';
+    const errorMotivo = document.createElement('p');
+    errorMotivo.className = 'text-[12px] text-on-surface-variant mt-0.5';
+    error.appendChild(errorTitulo);
+    error.appendChild(errorMotivo);
+
+    const vacio = document.createElement('div');
+    vacio.className = 'text-on-surface-variant text-body-sm py-6';
+    vacio.hidden = true;
+
+    const lista = document.createElement('ul');
+    lista.className = 'flex flex-col gap-2';
+    lista.hidden = true;
+
+    caja.appendChild(cargando);
+    caja.appendChild(error);
+    caja.appendChild(vacio);
+    caja.appendChild(lista);
+    return { caja, cargando, error, errorMotivo, vacio, lista };
+  }
+
+  /** Pinta una fila. Sin innerHTML: por acá viajan datos de paciente. */
+  function _pintarFilaDatos(datos) {
+    const li = document.createElement('li');
+    li.className = 'flex items-center gap-4 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3';
+
+    const izq = document.createElement('span');
+    izq.className = 'font-mono text-body-sm font-bold text-primary shrink-0 w-16 truncate';
+    izq.textContent = datos.izq;
+
+    const centro = document.createElement('div');
+    centro.className = 'flex-1 min-w-0';
+    const titulo = document.createElement('p');
+    titulo.className = 'font-bold text-on-surface text-body-sm truncate';
+    titulo.textContent = datos.titulo;
+    const sub = document.createElement('p');
+    sub.className = 'text-[12px] text-on-surface-variant truncate';
+    sub.textContent = datos.sub;
+    centro.appendChild(titulo);
+    centro.appendChild(sub);
+
+    const chip = document.createElement('span');
+    chip.className = 'font-label-caps text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary shrink-0';
+    chip.textContent = datos.chip;
+
+    li.appendChild(izq);
+    li.appendChild(centro);
+    li.appendChild(chip);
+    return li;
+  }
+
+  async function _cargarBloque(cfg, nodos) {
+    nodos.cargando.hidden = false;
+    nodos.error.hidden = true;
+    nodos.vacio.hidden = true;
+    nodos.lista.hidden = true;
+
+    let data;
+    try {
+      const resp = await fetch('/api/datos/' + cfg.lectura);
+      data = await resp.json();
+    } catch (e) {
+      nodos.cargando.hidden = true;
+      nodos.errorMotivo.textContent = 'No hay conexión con el backend local.';
+      nodos.error.hidden = false;
+      return;
+    }
+    nodos.cargando.hidden = true;
+
+    if (!data || !data.ok) {
+      // El backend ya distinguió: esto es "no pude preguntar", no "no hay nada".
+      nodos.errorMotivo.textContent = (data && data.motivo) || 'motivo no informado';
+      nodos.error.hidden = false;
+      return;
+    }
+
+    const filas = cfg.lista(data) || [];
+    if (!filas.length) {
+      // Se preguntó y no hay nada. Es un dato, no un error.
+      nodos.vacio.textContent = cfg.vacio;
+      nodos.vacio.hidden = false;
+      return;
+    }
+
+    nodos.lista.textContent = '';
+    filas.forEach((f) => nodos.lista.appendChild(_pintarFilaDatos(cfg.fila(f))));
+    nodos.lista.hidden = false;
+  }
+
+  function cargarPanelDatos() {
+    const cfg = COWORK_POR_ROL[state.role];
+    if (!cfg) return;
+    els.cdTitulo.textContent = cfg.titulo;
+    els.cdSub.textContent = cfg.sub;
+    els.cdBloques.textContent = '';
+    cfg.bloques.forEach((b) => {
+      const nodos = _construirBloque(b);
+      els.cdBloques.appendChild(nodos.caja);
+      _cargarBloque(b, nodos);
+    });
+  }
+
+
+
+  // §M-076 · Bloques que se suman a un panel que YA existe, en vez de
+  // reemplazarlo. Recepción tiene su agenda y Laboratorio su visor 3D: lo que
+  // les faltaba era el resto de su trabajo, no otra pantalla.
+  const BLOQUES_EXTRA = {
+    recepcion: [
+      {
+        titulo: 'Solicitudes de valoración',
+        lectura: 'solicitudes',
+        lista: (d) => d.solicitudes || [],
+        vacio: 'Nadie ha pedido una valoración por el portal.',
+        fila: (s) => ({
+          izq: String(s.creado_en || s.fecha || '—').slice(5, 10),
+          titulo: s.nombre || 'Sin nombre',
+          sub: s.motivo || s.mensaje || 'Sin motivo registrado',
+          chip: s.estado || 'nueva',
+        }),
+      },
+      {
+        titulo: 'A quién recontactar',
+        lectura: 'recall',
+        lista: (d) => d.candidatos || [],
+        vacio: 'No hay pacientes por recontactar hoy.',
+        fila: (c) => ({
+          izq: String(c.tipo || '—').slice(0, 8),
+          titulo: c.paciente_nombre || c.nombre || 'Sin nombre',
+          sub: c.razon || c.motivo || 'Sin razón registrada',
+          chip: c.tipo || 'recall',
+        }),
+      },
+    ],
+    laboratorio: [
+      {
+        titulo: 'Órdenes de laboratorio',
+        lectura: 'ordenes',
+        lista: (d) => (d.ordenes || []).filter((o) => o.estado !== 'entregado'),
+        vacio: 'No hay órdenes pendientes. Están todas entregadas.',
+        fila: (o) => ({
+          izq: String(o.diente_fdi || '—'),
+          titulo: o.trabajo || 'Sin trabajo registrado',
+          sub: (o.material || 'sin material') + ' · entrega ' + (o.fecha_entrega || 'sin fecha'),
+          chip: o.estado || 'recibido',
+        }),
+      },
+    ],
+  };
+
+  /** Pinta una lista de bloques dentro de un contenedor. */
+  function _pintarBloquesEn(contenedor, bloques) {
+    if (!contenedor) return;
+    contenedor.textContent = '';
+    bloques.forEach((b) => {
+      const nodos = _construirBloque(b);
+      contenedor.appendChild(nodos.caja);
+      _cargarBloque(b, nodos);
+    });
+  }
+
+  /** Los bloques extra del rol actual, si tiene. */
+  function cargarBloquesExtra() {
+    const contenedor = state.role === 'recepcion' ? els.cdExtraRecepcion
+      : state.role === 'laboratorio' ? els.cdExtraLab
+        : null;
+    const bloques = BLOQUES_EXTRA[state.role];
+    if (contenedor && bloques) _pintarBloquesEn(contenedor, bloques);
+  }
+
+
+
+  // §M-076 · Las automatizaciones REALES de la cuenta.
+  //
+  // El panel decía "no hay motor de recetas en el escritorio" — y era cierto,
+  // sigue siéndolo. Pero también decía que el recall y las solicitudes del
+  // portal viven "en tu cuenta web, no en esta app", y eso ya no tiene por qué
+  // ser verdad: el puente de datos las alcanza igual que a la agenda.
+  //
+  // Lo que NO cambia, y por eso el texto de arriba se queda: EIR prepara, el
+  // clic lo da el doctor. Acá se muestra lo preparado; nadie le escribe a un
+  // paciente desde esta pantalla.
+  const BLOQUES_AUTOMATIZACIONES = [
+    {
+      titulo: 'Recall · a quién recontactar',
+      lectura: 'recall',
+      lista: (d) => d.candidatos || [],
+      vacio: 'Hoy no hay pacientes por recontactar. Es un dato de tu cuenta, no un error.',
+      fila: (c) => ({
+        izq: String(c.tipo || '—').slice(0, 8),
+        titulo: c.paciente_nombre || c.nombre || 'Sin nombre',
+        sub: c.razon || c.motivo || 'Sin razón registrada',
+        chip: 'preparado',
+      }),
+    },
+    {
+      titulo: 'Portal · quién pidió una valoración',
+      lectura: 'solicitudes',
+      lista: (d) => d.solicitudes || [],
+      vacio: 'Nadie ha pedido una valoración por el portal.',
+      fila: (s) => ({
+        izq: String(s.creado_en || s.fecha || '—').slice(5, 10),
+        titulo: s.nombre || 'Sin nombre',
+        sub: s.motivo || s.mensaje || 'Sin motivo registrado',
+        chip: s.estado || 'nueva',
+      }),
+    },
+  ];
+
+  function cargarAutomatizaciones() {
+    _pintarBloquesEn(els.cdExtraAuto, BLOQUES_AUTOMATIZACIONES);
+  }
+
+
+  // §A-09 · Recetas: instrucción guardada + rol que la ejecuta.
+  //
+  // El almacén y las rutas los construye otro agente en paralelo
+  // (core_desktop/recetas.py, routes_desktop.py). Este bloque codifica
+  // exactamente contra ESE contrato, no contra uno inventado:
+  //   GET    /api/shell/recetas               -> {ok, habilitado, recetas}
+  //   POST   /api/shell/recetas                {nombre, instruccion, rol} -> {ok, receta}
+  //   DELETE /api/shell/recetas/<id>           -> {ok}
+  //   POST   /api/shell/recetas/<id>/disparar  {rol} -> {ok, rol_efectivo, rol_guardado, aviso, resultado}
+  //
+  // `habilitado` nace en falso (L10): apagado es una decisión válida del
+  // Soberano, no una falla. Cinco ramas que NUNCA se pisan entre sí (A-08):
+  // cargando · error ("no pude preguntar") · apagado (decisión, no error) ·
+  // vacío ("no hay nada") · con datos. Confundir cualquiera de las tres
+  // últimas le mentiría al doctor sobre por qué no ve nada en pantalla.
+  //
+  // Las filas se arman con createElement + textContent, JAMÁS innerHTML: acá
+  // viaja el nombre y la instrucción que el propio doctor escribió.
+
+  function _recetasEstado({ cargando = false, error = '', apagado = false, cuerpo = false } = {}) {
+    els.recetasCargando.hidden = !cargando;
+    els.recetasError.hidden = !error;
+    if (error) els.recetasErrorMotivo.textContent = error;
+    els.recetasApagado.hidden = !apagado;
+    els.recetasCuerpo.hidden = !cuerpo;
+  }
+
+  async function cargarRecetas() {
+    els.recetasRolLabel.textContent = (ROLES[state.role] || {}).label || state.role;
+    _recetasEstado({ cargando: true });
+
+    let data;
+    try {
+      const resp = await fetch('/api/shell/recetas');
+      data = await resp.json();
+    } catch (e) {
+      _recetasEstado({ error: 'No hay conexión con el backend local.' });
+      return;
+    }
+
+    if (!data || !data.ok) {
+      // El backend ya distingue esto de "apagado" y de "vacío": si llega acá
+      // es porque algo se rompió, nunca porque el interruptor está en 0.
+      _recetasEstado({ error: (data && (data.detalle || data.error)) || 'motivo no informado' });
+      return;
+    }
+
+    if (!data.habilitado) {
+      // Apagado es un DATO, no un error: el Soberano no encendió el
+      // interruptor todavía. El texto de arriba del panel sigue siendo cierto.
+      _recetasEstado({ apagado: true });
+      return;
+    }
+
+    // El GET trae TODAS las recetas del doctor; el filtro por rol activo es
+    // del frontend porque la ruta no toma parámetro de rol (ver contrato).
+    const propias = (data.recetas || []).filter((r) => r.rol === state.role);
+    _recetasEstado({ cuerpo: true });
+
+    els.recetasVacio.hidden = !!propias.length;
+    els.recetasListaWrap.hidden = !propias.length;
+    els.recetasLista.textContent = '';
+    propias.forEach((r) => els.recetasLista.appendChild(_construirFilaReceta(r)));
+  }
+
+  /** Una fila de receta: nombre + instrucción + Disparar/Borrar + su salida. */
+  function _construirFilaReceta(receta) {
+    const li = document.createElement('li');
+    li.className = 'rounded-lg border border-outline-variant bg-white px-3 py-2.5 flex flex-col gap-2';
+
+    const fila = document.createElement('div');
+    fila.className = 'flex items-start gap-2';
+
+    const centro = document.createElement('div');
+    centro.className = 'flex-1 min-w-0';
+    const nombre = document.createElement('p');
+    nombre.className = 'font-bold text-on-surface text-[12px] truncate';
+    nombre.textContent = receta.nombre;
+    const instruccion = document.createElement('p');
+    instruccion.className = 'text-[11px] text-on-surface-variant mt-0.5 whitespace-pre-wrap break-all';
+    instruccion.textContent = receta.instruccion;
+    centro.appendChild(nombre);
+    centro.appendChild(instruccion);
+
+    const acciones = document.createElement('div');
+    acciones.className = 'flex items-center gap-1 shrink-0';
+
+    const dispararBtn = document.createElement('button');
+    dispararBtn.type = 'button';
+    dispararBtn.className = 'btn-primary text-[11px] px-2 py-1.5';
+    dispararBtn.textContent = 'Disparar';
+
+    const borrarBtn = document.createElement('button');
+    borrarBtn.type = 'button';
+    borrarBtn.className = 'text-on-surface-variant hover:text-error transition-colors p-1';
+    borrarBtn.setAttribute('aria-label', 'Borrar receta: ' + receta.nombre);
+    borrarBtn.title = 'Borrar receta';
+    const borrarIcono = document.createElement('span');
+    borrarIcono.className = 'material-symbols-outlined text-[16px]';
+    borrarIcono.setAttribute('aria-hidden', 'true');
+    borrarIcono.textContent = 'delete';
+    borrarBtn.appendChild(borrarIcono);
+
+    acciones.appendChild(dispararBtn);
+    acciones.appendChild(borrarBtn);
+    fila.appendChild(centro);
+    fila.appendChild(acciones);
+    li.appendChild(fila);
+
+    // Zona de aviso/resultado tras disparar. Nace oculta (el wrapper exterior
+    // no carga clase de layout: mismo cuidado de hidden-vs-flex de arriba).
+    const salidaWrap = document.createElement('div');
+    salidaWrap.hidden = true;
+    const salida = document.createElement('div');
+    salida.className = 'border-t border-outline-variant pt-1 flex flex-col gap-1';
+    salidaWrap.appendChild(salida);
+    li.appendChild(salidaWrap);
+
+    dispararBtn.addEventListener('click', () => _dispararReceta(receta, dispararBtn, salidaWrap, salida));
+    borrarBtn.addEventListener('click', () => _borrarReceta(receta, li));
+
+    return li;
+  }
+
+  async function _dispararReceta(receta, btn, salidaWrap, salida) {
+    btn.disabled = true;
+    const textoOriginal = btn.textContent;
+    btn.textContent = 'Disparando…';
+    salida.textContent = '';
+    salidaWrap.hidden = true;
+
+    let data;
+    try {
+      const resp = await fetch('/api/shell/recetas/' + encodeURIComponent(receta.id) + '/disparar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        // Siempre el rol ACTIVO, nunca el guardado en la receta (M-083/D139):
+        // correr con el guardado sería una escalada de privilegios a un clic.
+        body: JSON.stringify({ rol: state.role }),
+      });
+      data = await resp.json().catch(() => ({}));
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = textoOriginal;
+      eirNotifyDesktop('No hay conexión con el backend local: no se pudo disparar la receta.',
+                       { severity: 'error' });
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = textoOriginal;
+
+    if (!data || !data.ok) {
+      const motivo = (data && (data.detalle || data.error)) || 'motivo no informado';
+      eirNotifyDesktop('No se pudo disparar "' + receta.nombre + '": ' + motivo, { severity: 'error' });
+      return;
+    }
+
+    // El aviso (rol activo distinto del guardado) va ANTES que el resultado:
+    // el doctor tiene que saber con qué rol corrió antes de leer qué hizo.
+    if (data.aviso) {
+      const avisoEl = document.createElement('p');
+      avisoEl.className = 'text-[11px] text-on-surface font-bold';
+      avisoEl.textContent = data.aviso;
+      salida.appendChild(avisoEl);
+    }
+
+    // `resultado` es EXACTAMENTE lo que devuelve runner.ejecutar_local() —el
+    // mismo camino que /api/shell/conversar (ver routes_desktop.py). Se lee
+    // igual que ahí (resultado.resumen / motivo_fin), nunca se inventa un
+    // campo nuevo. Si pide aprobación humana (HITL), esta fila no abre ese
+    // flujo — no es su alcance— y lo dice en vez de fingir que no pasó nada.
+    const resultado = data.resultado || {};
+    const resultadoEl = document.createElement('p');
+    resultadoEl.className = 'text-[11px] text-on-surface-variant whitespace-pre-wrap';
+    if (resultado.aprobacion_pendiente) {
+      const rolLbl = (ROLES[data.rol_efectivo] || {}).label || data.rol_efectivo;
+      resultadoEl.textContent = 'Esta receta necesita tu aprobación antes de seguir. '
+        + 'Escribila en el chat de "' + rolLbl + '" para aprobarla paso a paso.';
+    } else {
+      resultadoEl.textContent = resultado.resumen
+        || ('(sin resumen; motivo_fin: ' + (resultado.motivo_fin || 'desconocido') + ')');
+    }
+    salida.appendChild(resultadoEl);
+    salidaWrap.hidden = false;
+  }
+
+  async function _borrarReceta(receta, li) {
+    // A-04/CEN-F11-03 · nunca confirm() nativo. El escritorio es autocontenido
+    // y no carga static/js/eir_confirmar.js del proyecto principal, así que
+    // `eirConfirmarDesktop` (abajo) replica el mismo contrato con los tokens
+    // visuales del escritorio: promesa true/false, Escape, foco atrapado,
+    // foco devuelto, y el foco arranca en "Cancelar" por ser irreversible.
+    const ok = await eirConfirmarDesktop(
+      '¿Borrar la receta "' + receta.nombre + '"? Esta acción no se puede deshacer.',
+      { peligro: true, aceptar: 'Borrar', cancelar: 'Cancelar' }
+    );
+    if (!ok) return;
+
+    let data;
+    try {
+      const resp = await fetch('/api/shell/recetas/' + encodeURIComponent(receta.id), { method: 'DELETE' });
+      data = await resp.json().catch(() => ({}));
+    } catch (e) {
+      eirNotifyDesktop('No hay conexión con el backend local: no se pudo borrar la receta.',
+                       { severity: 'error' });
+      return;
+    }
+    if (!data || !data.ok) {
+      eirNotifyDesktop('No se pudo borrar la receta: ' + ((data && data.error) || 'motivo no informado'),
+                       { severity: 'error' });
+      return;
+    }
+    eirNotifyDesktop('Receta borrada.', { severity: 'info' });
+    // Se vuelve a consultar en vez de solo quitar el <li>: la fuente de
+    // verdad es el disco, no el DOM que ya se pintó.
+    cargarRecetas();
+  }
+
+  async function onGuardarReceta(ev) {
+    ev.preventDefault();
+    els.recetasFormError.hidden = true;
+    const nombre = els.recetasNombre.value.trim();
+    const instruccion = els.recetasInstruccion.value.trim();
+    if (!nombre || !instruccion) {
+      els.recetasFormError.textContent = 'Completa el nombre y la instrucción.';
+      els.recetasFormError.hidden = false;
+      return;
+    }
+
+    els.recetasGuardarBtn.disabled = true;
+    let data;
+    try {
+      const resp = await fetch('/api/shell/recetas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre, instruccion, rol: state.role }),
+      });
+      data = await resp.json().catch(() => ({}));
+    } catch (e) {
+      els.recetasGuardarBtn.disabled = false;
+      els.recetasFormError.textContent = 'No hay conexión con el backend local.';
+      els.recetasFormError.hidden = false;
+      return;
+    }
+    els.recetasGuardarBtn.disabled = false;
+
+    if (!data || !data.ok) {
+      els.recetasFormError.textContent = (data && (data.detalle || data.error)) || 'No se pudo guardar la receta.';
+      els.recetasFormError.hidden = false;
+      return;
+    }
+
+    els.recetasForm.reset();
+    eirNotifyDesktop('Receta guardada.', { severity: 'success' });
+    cargarRecetas();
+  }
+
+  /**
+   * A-09 · Confirmación propia, sin `confirm()` nativo (CEN-F11-03).
+   *
+   * Mismo contrato que la versión web (`static/js/eir_confirmar.js`, §M-071):
+   * devuelve una promesa true/false, cierra con Escape, atrapa el foco entre
+   * los dos botones, devuelve el foco a quien abrió el diálogo, y arranca el
+   * foco en "Cancelar" cuando la acción es peligrosa — un Enter distraído no
+   * puede ser un borrado. No se reusa el archivo original porque
+   * desktop_app.js declara arriba que es autocontenido (cero dependencia de
+   * /static/ del proyecto principal); esto usa los tokens del escritorio
+   * (bg-black/50, btn-primary/btn-ghost, bg-error) en vez de esa hoja aparte.
+   */
+  function eirConfirmarDesktop(mensaje, opts) {
+    opts = opts || {};
+    return new Promise((resolver) => {
+      const previo = /** @type {HTMLElement | null} */ (document.activeElement);
+
+      const velo = document.createElement('div');
+      velo.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/50';
+
+      const caja = document.createElement('div');
+      caja.className = 'bg-surface-container-lowest border border-outline-variant rounded-2xl p-6 w-[340px] soft-shadow';
+      caja.setAttribute('role', 'alertdialog');
+      caja.setAttribute('aria-modal', 'true');
+
+      const h = document.createElement('h3');
+      h.className = 'text-headline-sm font-bold text-on-surface mb-1';
+      h.textContent = opts.titulo || (opts.peligro ? 'Confirmar acción' : '¿Continuar?');
+
+      const p = document.createElement('p');
+      p.className = 'text-[12px] text-on-surface-variant mb-4 leading-snug';
+      // textContent, no innerHTML: acá puede viajar el nombre de una receta.
+      p.textContent = String(mensaje == null ? '' : mensaje);
+
+      const filaBtns = document.createElement('div');
+      filaBtns.className = 'flex gap-2';
+      const aceptar = document.createElement('button');
+      aceptar.type = 'button';
+      aceptar.className = 'flex-1 text-[12px] px-3 py-2.5 rounded-lg font-bold transition-colors '
+        + (opts.peligro ? 'bg-error text-on-primary hover:opacity-90' : 'btn-primary');
+      aceptar.textContent = opts.aceptar || 'Aceptar';
+      const cancelar = document.createElement('button');
+      cancelar.type = 'button';
+      cancelar.className = 'btn-ghost flex-1 text-[12px] px-3 py-2.5';
+      cancelar.textContent = opts.cancelar || 'Cancelar';
+      filaBtns.appendChild(aceptar);
+      filaBtns.appendChild(cancelar);
+
+      caja.appendChild(h);
+      caja.appendChild(p);
+      caja.appendChild(filaBtns);
+      velo.appendChild(caja);
+
+      let cerrado = false;
+      function cerrar(valor) {
+        if (cerrado) return;
+        cerrado = true;
+        document.removeEventListener('keydown', teclado, true);
+        if (velo.parentNode) velo.parentNode.removeChild(velo);
+        try { if (previo && previo.focus) previo.focus(); } catch (e) { /* no pasa nada */ }
+        resolver(valor);
+      }
+      function teclado(ev) {
+        if (ev.key === 'Escape') { ev.preventDefault(); cerrar(false); return; }
+        if (ev.key !== 'Tab') return;
+        const focos = [aceptar, cancelar];
+        const i = focos.indexOf(/** @type {HTMLButtonElement} */ (document.activeElement));
+        ev.preventDefault();
+        const siguiente = ev.shiftKey ? (i <= 0 ? focos.length - 1 : i - 1) : (i === focos.length - 1 ? 0 : i + 1);
+        focos[siguiente].focus();
+      }
+      aceptar.addEventListener('click', () => cerrar(true));
+      cancelar.addEventListener('click', () => cerrar(false));
+      velo.addEventListener('mousedown', (ev) => { if (ev.target === velo) cerrar(false); });
+      document.addEventListener('keydown', teclado, true);
+
+      document.body.appendChild(velo);
+      (opts.peligro ? cancelar : aceptar).focus();
+    });
+  }
+
+
   // ─── Mensajería (chat principal) ───
   function resetChatView() {
     els.messages.innerHTML = '';
@@ -587,6 +1352,90 @@
     els.messages.appendChild(row);
     scrollToBottom();
     return row;
+  }
+
+  /** §M-079 · Cuando EIR dice "eso vive en la web", que se pueda ir.
+   *
+   * El prompt le prohibe ejecutar lo que no esta en su lista y le dice donde
+   * vive el resto. Eso es correcto y deliberado. Lo que faltaba era el paso
+   * siguiente: el doctor leia "eso vive en la web" y no tenia como llegar.
+   *
+   * Las rutas las decide el SERVIDOR, cruzando lo que el modelo escribio con
+   * lo que el catalogo declara. Aca no se inventa ninguna: si la lista viene
+   * vacia, no se pinta nada.
+   *
+   * target="_blank" es el patron que el escritorio ya usa para salir al
+   * navegador del sistema (pywebview): el mismo del enlace de registro y del
+   * boton de descarga. NUNCA se abre dentro del webview local.
+   */
+  function pintarEnlaces(row, enlaces) {
+    if (!row || !Array.isArray(enlaces) || !enlaces.length) return;
+    const caja = document.createElement('div');
+    caja.className = 'msg-enlaces';
+    enlaces.forEach((e) => {
+      const url = e && typeof e.url === 'string' ? e.url : '';
+      // Solo https, y solo lo que el servidor compuso. Un `javascript:` o un
+      // `file://` colado en la respuesta no se convierte en un clic.
+      if (url.indexOf('https://') !== 0) return;
+      const a = document.createElement('a');
+      a.className = 'msg-enlace';
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.textContent = 'Abrir ' + (e.titulo || url) + ' en la web';
+      caja.appendChild(a);
+    });
+    if (caja.childNodes.length) row.appendChild(caja);
+  }
+
+  /**
+   * §M-085 · Los archivos que una tool del SERVIDOR produjo en este turno.
+   *
+   * Llegan como REFERENCIA (id + tipo + tamaño + url), nunca como bytes: la
+   * imagen vive en el almacén de EIR Cloud y este escritorio está en otro
+   * computador. Meter el binario en la respuesta habría metido ~60 KB de
+   * base64 en el contexto del modelo, repetidos en cada turno siguiente.
+   *
+   * `createElement` + `textContent`, jamás `innerHTML`: por aquí viajan
+   * nombres de archivo que compone el servidor, y un `<img onerror=...>` en un
+   * `filename` sería una inyección. La regla ya está escrita en este archivo y
+   * aquí se cumple igual.
+   */
+  function pintarArtefactos(row, artefactos) {
+    if (!row || !Array.isArray(artefactos) || !artefactos.length) return;
+    const caja = document.createElement("div");
+    caja.className = "msg-artefactos";
+    artefactos.forEach((a) => {
+      const url = a && typeof a.url === "string" ? a.url : "";
+      // Misma guarda que los enlaces: solo https, y solo lo que el servidor
+      // compuso. Un `javascript:` colado en la respuesta no se vuelve un clic.
+      if (url.indexOf("https://") !== 0) return;
+
+      const bloque = document.createElement("div");
+      bloque.className = "artefacto";
+
+      if (a.kind === "image") {
+        const img = document.createElement("img");
+        img.className = "artefacto-img";
+        img.src = url;
+        img.alt = a.filename || "imagen generada";
+        img.loading = "lazy";
+        bloque.appendChild(img);
+      }
+
+      const pie = document.createElement("a");
+      pie.className = "artefacto-pie";
+      pie.href = url;
+      pie.target = "_blank";
+      pie.rel = "noopener";
+      const kb = Number(a.size_bytes) > 0
+        ? " · " + Math.round(Number(a.size_bytes) / 1024) + " KB" : "";
+      pie.textContent = (a.filename || "archivo") + kb + " · abrir";
+      bloque.appendChild(pie);
+
+      caja.appendChild(bloque);
+    });
+    if (caja.childNodes.length) row.appendChild(caja);
   }
 
   function pintarTraza(pasos, motivoFin) {
@@ -797,7 +1646,22 @@
       : row.querySelector('p:last-of-type'));
     if (!nodo) return { detener() {} };
     const prefijo = destino === 'chat' ? '' : '[EIR] ';
-    const escribir = (t) => { nodo.textContent = prefijo + t; };
+    // §M-079 · el orbe se construye UNA sola vez y sobrevive a los cambios
+    // de fase. Recrearlo en cada fase reiniciaria la onda, y el doctor veria
+    // un parpadeo justo cuando lo que le estamos diciendo es "sigo vivo".
+    nodo.textContent = '';
+    nodo.setAttribute('aria-live', 'polite');
+    const linea = document.createElement('span');
+    linea.className = 'espera-linea';
+    const orbe = document.createElement('span');
+    orbe.className = 'espera-orbe agent-pulse';
+    orbe.setAttribute('aria-hidden', 'true');   // decorativo: el texto ya narra
+    const texto = document.createElement('span');
+    texto.className = 'espera-texto';
+    linea.appendChild(orbe);
+    linea.appendChild(texto);
+    nodo.appendChild(linea);
+    const escribir = (t) => { texto.textContent = prefijo + t; };
     escribir(ESPERA_FASES[0].texto);
     const timers = ESPERA_FASES.slice(1)
       .map((f) => setTimeout(() => escribir(f.texto), f.ms));
@@ -807,9 +1671,13 @@
   /**
    * @param {string} rol
    * @param {string} mensaje
-   * @param {{ destino: string, tokenAprobacion?: string, paradigma?: string, plan?: any, tokenPlan?: string }} opciones
+   * @param {{ destino: string, tokenAprobacion?: string, aprobado?: any, paradigma?: string, plan?: any, tokenPlan?: string }} opciones
    */
-  async function enviarMensaje(rol, mensaje, { destino, tokenAprobacion, paradigma, plan, tokenPlan }) {
+  async function enviarMensaje(rol, mensaje, { destino, tokenAprobacion, aprobado, paradigma, plan, tokenPlan }) {
+    // §M-071 · `aprobado` es la solicitud que el doctor acaba de aceptar.
+    // Se normaliza a objeto vacio para que el cuerpo del POST no reviente en el
+    // turno normal, donde no hay nada aprobado.
+    aprobado = aprobado || {};
     // FIX · core/contexto_chat._limpiar() exige la clave `content` (no `text`);
     // con `text` cada turno se descartaba en silencio y el chat no tenía
     // memoria real entre mensajes, en NINGÚN paradigma ni cliente.
@@ -847,6 +1715,13 @@
         body: JSON.stringify({
           rol, mensaje, historial: historialPrevio,
           token_aprobacion: tokenAprobacion || '',
+          // §M-071 · qué fue exactamente lo que el doctor aprobó. Sin esto, el
+          // reintento depende de que el modelo vuelva a pedir la MISMA tool con
+          // los MISMOS argumentos; para una escritura clinica "casi siempre" no
+          // alcanza. El token igual esta firmado sobre estos valores, asi que
+          // mandarlos no autoriza nada extra: los hace explicitos.
+          herramienta_aprobada: aprobado.tool || '',
+          argumentos_aprobados: aprobado.args || null,
           paradigma: paradigmaFinal,
           plan: plan || null,
           token_plan: tokenPlan || '',
@@ -891,7 +1766,11 @@
       // modelo — si esa convención cambia, hay que cambiarla acá también.
       const esAvisoDeLaApp = typeof texto === 'string' && texto.startsWith('[EIR ·');
       if (destino === 'chat') {
-        pintarBurbuja('eir', texto);
+        const _burbuja = pintarBurbuja('eir', texto);
+        pintarEnlaces(_burbuja, resultado.enlaces);
+        // §M-085 · sobre la MISMA burbuja: la imagen pertenece a esa respuesta,
+        // no es un mensaje aparte que el doctor tenga que relacionar.
+        pintarArtefactos(_burbuja, resultado.artefactos);
         pintarTraza(pasos, resultado.motivo_fin || '');
         // §M-064 · Solo se muestra si hubo algo que trazar. Antes se mostraba
         // SIEMPRE, y con cero pasos `pintarTraza` dibuja un placeholder que
@@ -940,7 +1819,9 @@
         && resultado.aprobacion_pendiente.tipo !== 'plan' && !tokenAprobacion) {
       const token = await pedirAprobacion(resultado.aprobacion_pendiente);
       if (token) {
-        await enviarMensaje(rol, mensaje, { destino, tokenAprobacion: token });
+        await enviarMensaje(rol, mensaje, {
+          destino, tokenAprobacion: token, aprobado: resultado.aprobacion_pendiente,
+        });
       } else {
         addSystemNote('Acción rechazada: no se ejecutó nada.');
       }
@@ -1360,6 +2241,19 @@
           eirNotifyDesktop('La actualización anterior no se completó. Sigues en la versión '
                            + v.actual + '.', { severity: 'error' });
           els.updateText.textContent = 'La actualización anterior falló (' + f.detalle + '). Sigues en v' + v.actual + '.';
+          els.updateLink.hidden = true;
+          els.updateNowBtn.hidden = true;
+          els.updateBanner.hidden = false;
+          return;
+        }
+        // M-084 - Desde el checkout no hay instalacion que actualizar: hay
+        // fuente. Antes esto comparaba el 1.0.0 del repo privado contra el
+        // 1.1.9 publicado y ofrecia "Descargar" — o sea, DEGRADAR al codigo
+        // que se esta desarrollando. Se dice lo que pasa, en vez de callar:
+        // el que corre desde fuente merece saber por que no hay banner.
+        if (v.desde_fuente) {
+          els.updateText.textContent = 'Estás corriendo desde el código fuente (v' +
+                                       v.actual + '). No hay nada que actualizar.';
           els.updateLink.hidden = true;
           els.updateNowBtn.hidden = true;
           els.updateBanner.hidden = false;

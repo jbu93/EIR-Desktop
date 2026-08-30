@@ -62,6 +62,28 @@ ROLES: dict[str, dict] = {
                    "respeta la ética médica (Ley 1164). Los datos de un paciente "
                    "real no se usan como caso de marketing sin su permiso.",
     },
+    "auxiliar": {
+        "nombre": "Auxiliar dental",
+        "hace": "El gabinete: inventario de insumos (resinas, anestesia, fresas), "
+                "ciclos de esterilización y armado de bandeja según el "
+                "procedimiento que viene.",
+        "no_hace": "No diagnostica, no calcula dosis y no escribe en la historia "
+                   "clínica. Alistar el instrumental para una endodoncia es su "
+                   "trabajo; decidir que el diente la necesita, no. Tampoco "
+                   "inventa existencias ni lotes: un lote fabricado en "
+                   "bioseguridad es papeles en regla sobre un riesgo real.",
+    },
+    "gerencia": {
+        "nombre": "Gerencia",
+        "hace": "Cómo va el consultorio: ocupación de la agenda, historias "
+                "pendientes de firma, consentimientos incompletos, órdenes de "
+                "laboratorio abiertas.",
+        "no_hace": "Mira y no toca — es el único rol de solo lectura, y es el "
+                   "diseño, no una limitación que haya que rodear. Tampoco ve "
+                   "historia clínica: trabaja con agregados del consultorio, "
+                   "nunca con la evolución de un paciente con nombre propio "
+                   "(Ley 1581, Res. 1995/1999).",
+    },
 }
 
 

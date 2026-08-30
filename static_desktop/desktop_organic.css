@@ -110,6 +110,45 @@
 .agent-pulse { animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
 @keyframes pulse-ring { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
 
+/* ═══ §M-079 · El orbe de espera ═══════════════════════════════════════
+   El escritorio YA tenia fases honestas (A-05) y no tenia NADA animado:
+   ni spinner, ni puntos. `animate-spin` de Tailwind tampoco sirve — el
+   build vendorizado no emite ninguna utilidad `animate-*` porque ninguna
+   plantilla la usaba, asi que usarla exigiria recompilar.
+
+   Entre la fase 2 y la 3 hay 8 segundos de silencio visual, y 17 entre la
+   3 y la 4. El orbe cubre ese hueco sin prometer nada: late, no describe.
+   Las fases siguen hablando del TIEMPO y nunca del razonamiento del modelo
+   (`desktop_app.js:1074-1080`) — /api/shell/conversar responde de un solo
+   golpe, asi que cualquier "analizando tu caso" seria una traza inventada.
+
+   El verde es el del ESCRITORIO (#2d5a27 sobre #eeeee9), no el esmeralda
+   #00f29f de la web: aca el fondo es claro y ese verde no se leeria.
+   Reusa `.agent-pulse`, que estaba escrito en este archivo y no usaba nadie.
+   ══════════════════════════════════════════════════════════════════════ */
+.espera-linea { display: inline-flex; align-items: center; gap: 0.6rem; }
+.espera-orbe {
+  position: relative; flex: 0 0 10px; width: 10px; height: 10px;
+  border-radius: 50%; background: #2d5a27;
+}
+.espera-orbe::after {
+  content: ""; position: absolute; inset: -5px;
+  border-radius: 50%; border: 1.5px solid #3b6934;
+  animation: espera-onda 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes espera-onda {
+  0%        { transform: scale(0.6); opacity: 0.55; }
+  70%, 100% { transform: scale(1.4);  opacity: 0; }
+}
+.espera-texto { color: #42493e; }
+
+/* Quien pide menos movimiento conserva la informacion: el orbe se queda
+   quieto y visible, y el texto de la fase sigue cambiando igual. */
+@media (prefers-reduced-motion: reduce) {
+  .espera-orbe.agent-pulse { animation: none; }
+  .espera-orbe::after { animation: none; opacity: 0.3; transform: none; }
+}
+
 /* ═══ §UI-2026-08-02 · botones con jerarquía (antes todo era bg-primary inline
    o nada — sin distinción visual entre acción primaria y secundaria) ═══ */
 .btn-primary {
@@ -218,6 +257,42 @@
 }
 .msg-resumen { font-size: 13px; color: #42493e; margin-top: 6px; white-space: pre-wrap; }
 
+/* §M-079 · Los enlaces a lo que EIR no ejecuta desde el escritorio. Son
+   acciones secundarias: contorno, no relleno, para no competir con la
+   respuesta clinica que esta justo encima. */
+.msg-enlaces { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.msg-enlace {
+  display: inline-block; padding: 6px 12px;
+  border: 1px solid #2d5a27; border-radius: 999px;
+  color: #2d5a27; font-size: 13px; font-weight: 600; text-decoration: none;
+  transition: background 0.15s;
+}
+.msg-enlace:hover { background: rgba(45, 90, 39, 0.08); }
+.msg-enlace:focus-visible { outline: 2px solid #2d5a27; outline-offset: 2px; }
+
+/* §M-085 · Artefactos: los archivos que produce una tool del servidor.
+   La imagen se acota con max-width/max-height porque el proveedor decide el
+   tamaño y una de 2048px rompería la columna del chat. `object-fit: contain`
+   para no recortar una pieza de marketing que el doctor va a publicar. */
+.msg-artefactos { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.artefacto {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px; border-radius: 12px;
+  background: rgba(45, 90, 39, 0.04);
+  border: 1px solid rgba(45, 90, 39, 0.12);
+  max-width: 420px;
+}
+.artefacto-img {
+  width: 100%; max-height: 320px; object-fit: contain;
+  border-radius: 8px; background: #fff; display: block;
+}
+.artefacto-pie {
+  font-size: 12px; color: #42493e; text-decoration: none;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+.artefacto-pie:hover { text-decoration: underline; }
+.artefacto-pie:focus-visible { outline: 2px solid #2d5a27; outline-offset: 2px; }
+
 /* ─── Pasos dentro de la traza ─── */
 .paso-item { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; }
 .paso-dot { margin-top: 4px; font-size: 10px; }
@@ -270,4 +345,48 @@
   header { padding-left: 12px !important; padding-right: 12px !important; }
   #chat-input { padding-left: 12px; padding-right: 12px; }
   .fixed[style*="left:"] { left: 12px !important; right: 12px !important; max-width: none !important; }
+}
+
+/* §M-076 · El atributo `hidden` tiene que ganarle a una clase de display.
+
+   Un elemento que nace `<div class="flex …" hidden>` NO se oculta: la clase
+   `.flex{display:flex}` le gana al `[hidden]{display:none}` del user-agent,
+   que tiene menos especificidad. Se veía en producción:
+
+     · #update-progress-wrap — la app decía "Descargando…" desde el arranque,
+       sin que nadie hubiera tocado el botón de actualizar. Lo cazó una captura
+       del Soberano, no un test;
+     · #cowork-generic — el cartel "Fase 2" se pintaba ENCIMA del panel real de
+       Recepción, los dos a la vez;
+     · los indicadores "Consultando…" de los bloques nuevos, que se quedaban
+       visibles junto al mensaje de error.
+
+   OJO, y es toda la diferencia: esto es el ATRIBUTO, no la clase. Los modales
+   (login, guía, ajustes, aprobación) se abren y cierran con `classList` sobre
+   la clase `hidden` de Tailwind, y esta regla no los toca. */
+[hidden] {
+  display: none !important;
+}
+
+/* ── M-083 · El modal de la guia tiene que caber en la pantalla ──────────────
+
+   La plantilla declara `max-h-[80vh]` en el panel y `flex-1 overflow-y-auto` en
+   el contenido. Ninguna de las dos clases EXISTE en el bundle de Tailwind que
+   sirve el escritorio: no estaban compiladas, asi que el panel nunca tuvo tope y
+   crecia con su contenido.
+
+   No se noto en dos misiones porque con 4 roles el contenido cabia igual. Al
+   pasar a 6 (M-083), el boton "Entendido" quedo FUERA del viewport: Playwright
+   lo reporto literal — "element is visible, enabled and stable / element is
+   outside of the viewport". Un doctor abriendo la app por primera vez quedaba
+   encerrado en la guia sin forma de cerrarla.
+
+   Se arregla aqui, en CSS propio y verificable, en vez de recompilar Tailwind:
+   el bundle es un artefacto de build y esto es una regla de layout de 4 lineas. */
+#guia-modal > div {
+  max-height: 80vh;         /* el tope que la clase de Tailwind prometia */
+}
+#guia-contenido {
+  min-height: 0;            /* sin esto un hijo flex-1 no encoge: crece y empuja */
+  overflow-y: auto;
 }

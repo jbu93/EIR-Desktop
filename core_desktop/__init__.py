@@ -20,7 +20,7 @@ Modulos:
 
 Principio no negociable (AGENTS.md §1, doc 02-arquitectura):
   estos modulos IMPORTAN ``core.agente_loop`` y ``core.autonomia`` pero
-   NUNCA los editan. El proyecto principal sigue intacto y en produccion.
+  NUNCA los editan. El proyecto principal sigue intacto y en produccion.
 """
 
-__version__ = "1.1.9"
+__version__ = "1.0.0"

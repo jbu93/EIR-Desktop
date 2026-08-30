@@ -36,10 +36,7 @@
         </div>
         <div class="flex flex-col leading-tight min-w-0">
           <span class="font-bold text-lg text-primary tracking-tight truncate">EIR&nbsp;DR.</span>
-          <!-- Sin versión escrita a mano: cargarVersion() la pone desde /api/version,
-               que lee core_desktop.__version__. El literal que estaba aquí decía
-               v1.0.0 y llevaba varios releases mintiendo hasta que el JS cargaba. -->
-          <span id="sidebar-version" class="font-mono text-[10px] text-on-surface-variant opacity-70 tracking-wide">DESKTOP · SANDBOX</span>
+          <span id="sidebar-version" class="font-mono text-[10px] text-on-surface-variant opacity-70 tracking-wide">DESKTOP · SANDBOX v1.0.0</span>
         </div>
       </div>
 
@@ -47,7 +44,7 @@
         <div class="px-3 py-2 flex items-center justify-between">
           <span class="font-label-caps text-[10px] text-on-surface-variant opacity-60">HISTORIAL</span>
           <button type="button" id="clear-history-btn" class="text-on-surface-variant hover:text-primary transition-colors" aria-label="Borrar historial local" title="Borrar historial local">
-            <span class="material-symbols-outlined text-[16px]">delete_sweep</span>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">delete_sweep</span>
           </button>
         </div>
         <ul id="history-list" class="space-y-1 px-1"></ul>
@@ -99,7 +96,7 @@
               <span class="font-label-caps text-[10px] text-on-surface-variant tracking-wide">CONFIGURACIÓN</span>
               <span class="text-[12px] text-on-surface" id="config-resumen-texto">Nube · Auto</span>
             </span>
-            <span class="material-symbols-outlined text-[18px] text-on-surface-variant">tune</span>
+            <span class="material-symbols-outlined text-[18px] text-on-surface-variant" aria-hidden="true">tune</span>
           </button>
         </div>
 
@@ -125,16 +122,16 @@
           <button type="button" id="paradigma-plan-btn" aria-pressed="false"
                   class="flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label-caps text-[10px] text-on-surface-variant border border-outline-variant hover:border-primary transition-colors"
                   title="Con Modo plan activo, EIR presenta los pasos y pesos antes de ejecutar">
-            <span class="material-symbols-outlined text-[14px]">checklist</span>
+            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">checklist</span>
             Modo plan
           </button>
           <!-- A-11 · ayuda permanente: el usuario no técnico tiene que poder
                encontrarla sin que nadie se la enseñe. -->
           <button type="button" id="guia-btn" class="p-2 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant" aria-label="Cómo usar esta app" title="Cómo usar esta app">
-            <span class="material-symbols-outlined text-[20px]">help</span>
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">help</span>
           </button>
           <button type="button" id="settings-btn" class="p-2 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant" aria-label="Configuración" title="Configuración (próximamente)">
-            <span class="material-symbols-outlined text-[20px]">settings</span>
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
           </button>
         </div>
       </header>
@@ -143,16 +140,16 @@
       <div class="flex justify-center py-3 shrink-0">
         <div class="flex gap-2 p-1 bg-surface-container rounded-full border border-outline-variant" id="role-selector" role="tablist" aria-label="Rol clínico activo">
           <button type="button" data-role="odontologo" class="role-btn active px-5 py-2 rounded-full font-label-caps text-label-caps flex items-center gap-2 transition-all">
-            <span class="material-symbols-outlined text-[16px]">stethoscope</span> ODONTÓLOGO
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">stethoscope</span> ODONTÓLOGO
           </button>
           <button type="button" data-role="recepcion" class="role-btn px-5 py-2 rounded-full font-label-caps text-label-caps flex items-center gap-2 transition-all">
-            <span class="material-symbols-outlined text-[16px]">support_agent</span> RECEPCIÓN
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">support_agent</span> RECEPCIÓN
           </button>
           <button type="button" data-role="laboratorio" class="role-btn px-5 py-2 rounded-full font-label-caps text-label-caps flex items-center gap-2 transition-all">
-            <span class="material-symbols-outlined text-[16px]">biotech</span> LABORATORIO
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">biotech</span> LABORATORIO
           </button>
           <button type="button" data-role="marketing" class="role-btn px-5 py-2 rounded-full font-label-caps text-label-caps flex items-center gap-2 transition-all">
-            <span class="material-symbols-outlined text-[16px]">campaign</span> MARKETING
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">campaign</span> MARKETING
           </button>
         </div>
       </div>
@@ -185,11 +182,11 @@
                    la cuota/API de EIR. Se oculta sola si el motor de la ventana
                    nativa no la soporta (bindMicDictation en desktop_app.js). -->
               <button type="button" id="mic-btn" class="p-3 rounded-xl hover:bg-surface-container-high transition-all flex items-center justify-center shrink-0 text-on-surface-variant" aria-label="Dictar por voz" title="Dictar por voz (sin gastar la cuota de EIR)">
-                <span class="material-symbols-outlined text-[20px]">mic</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
               </button>
               <textarea id="chat-input" class="w-full bg-transparent border-none focus:ring-0 resize-none py-3 px-3 font-body-md text-on-surface placeholder:text-on-surface-variant/50" placeholder="Escribe tu consulta al rol activo…" rows="1" aria-label="Consulta clínica"></textarea>
               <button type="submit" id="send-btn" class="btn-primary p-3 rounded-xl shrink-0 flex items-center justify-center" aria-label="Enviar">
-                <span class="material-symbols-outlined fill-icon text-[20px]">send</span>
+                <span class="material-symbols-outlined fill-icon text-[20px]" aria-hidden="true">send</span>
               </button>
             </form>
           </div>
@@ -200,11 +197,32 @@
       <section id="panel-cowork" class="mode-panel flex-1 overflow-hidden flex-col" aria-label="Cowork - EIR trabaja en tu consultorio" hidden>
         <!-- Variante genérica (roles sin panel especializado aún) -->
         <div id="cowork-generic" class="flex-1 flex flex-col items-center justify-center text-center px-10 text-on-surface-variant">
-          <span class="material-symbols-outlined text-[64px] opacity-30 mb-4">dentistry</span>
+          <span class="material-symbols-outlined text-[64px] opacity-30 mb-4" aria-hidden="true">dentistry</span>
           <h3 class="text-headline-sm font-bold text-on-surface mb-2">Modo Cowork</h3>
-          <p class="max-w-md text-body-sm">EIR actuará sobre tu entorno local para este rol (archivos, agenda, contenido) en la Fase 2. Hoy este panel es un adelanto visual, no un mock con datos inventados.</p>
+          <p class="max-w-md text-body-sm">Este rol todavía no tiene datos propios que traer de tu cuenta. Odontólogo, Recepción y Laboratorio ya muestran los suyos. Para marketing, EIR trabaja desde el Chat: copy, piezas y campañas. Preferimos decírtelo a enseñarte un panel con datos inventados.</p>
         </div>
 
+        <!-- §M-076 · Panel de datos genérico. Un solo marcado que el JS llena
+             según el rol (odontólogo hoy; el resto se suma con una entrada en
+             COWORK_POR_ROL). Los cuatro estados de cada bloque son los mismos
+             que estrenó la agenda en A-08, y por la misma razón: "no pude
+             preguntar" y "no hay nada" son cosas distintas. Mezclarlas le diría
+             al doctor que tiene el día libre cuando se le cayó la sesión. -->
+        <div id="cowork-datos" class="flex-1 flex flex-col overflow-hidden" hidden>
+          <div class="px-margin pt-6 pb-4 flex justify-between items-end shrink-0">
+            <div>
+              <h1 id="cd-titulo" class="text-headline-lg text-primary font-bold leading-tight"></h1>
+              <p id="cd-sub" class="text-on-surface-variant mt-1 text-body-sm max-w-xl opacity-80"></p>
+            </div>
+            <button type="button" id="cd-recargar-btn" class="flex items-center gap-1.5 bg-primary text-on-primary px-3 py-1.5 rounded-lg font-label-sm font-bold hover:opacity-90">
+              <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+              Actualizar
+            </button>
+          </div>
+          <div class="flex-1 px-margin pb-6 overflow-y-auto">
+            <div id="cd-bloques" class="max-w-3xl flex flex-col gap-8"></div>
+          </div>
+        </div>
         <!-- Variante Recepción (A-08 · agenda real por el puente de datos B-01).
              Aquí SÍ se muestran los nombres: es la pantalla del doctor, que ya
              está autenticado y son sus pacientes. Lo que no cruza al modelo es
@@ -218,7 +236,7 @@
             <div class="flex items-center gap-2">
               <input type="date" id="agenda-fecha" class="text-[12px] bg-surface-container border border-outline-variant rounded-lg px-2 py-1.5 text-on-surface" aria-label="Fecha de la agenda">
               <button type="button" id="agenda-recargar-btn" class="flex items-center gap-1.5 bg-primary text-on-primary px-3 py-1.5 rounded-lg font-label-sm font-bold hover:opacity-90">
-                <span class="material-symbols-outlined text-[16px]">refresh</span>
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
                 Actualizar
               </button>
             </div>
@@ -227,12 +245,12 @@
             <div class="max-w-3xl">
               <!-- Cargando -->
               <div id="agenda-cargando" class="flex items-center gap-3 text-on-surface-variant text-body-sm py-8" hidden>
-                <span class="material-symbols-outlined animate-spin text-[20px]">progress_activity</span>
+                <span class="material-symbols-outlined animate-spin text-[20px]" aria-hidden="true">progress_activity</span>
                 Consultando tu agenda…
               </div>
               <!-- No se pudo consultar (≠ no hay citas) -->
               <div id="agenda-error" class="rounded-xl border border-error/30 bg-error/5 px-4 py-3 flex items-start gap-3" hidden>
-                <span class="material-symbols-outlined text-error text-[20px]">cloud_off</span>
+                <span class="material-symbols-outlined text-error text-[20px]" aria-hidden="true">cloud_off</span>
                 <div>
                   <p class="font-bold text-on-surface text-body-sm">No pude consultar la agenda</p>
                   <p class="text-[12px] text-on-surface-variant mt-0.5" id="agenda-error-motivo"></p>
@@ -240,12 +258,15 @@
               </div>
               <!-- Sí se consultó y ese día no hay citas -->
               <div id="agenda-vacia" class="text-center py-12 text-on-surface-variant" hidden>
-                <span class="material-symbols-outlined text-[48px] opacity-30 mb-2">event_available</span>
+                <span class="material-symbols-outlined text-[48px] opacity-30 mb-2" aria-hidden="true">event_available</span>
                 <p class="font-bold text-on-surface">No hay citas agendadas para este día</p>
                 <p class="text-body-sm mt-1">Esto es un dato de tu agenda, no un error.</p>
               </div>
               <!-- Las citas -->
               <ul id="agenda-lista" class="flex flex-col gap-2" hidden></ul>
+              <!-- M-076 - bloques extra de Recepcion (solicitudes y recall),
+                   llenados por el mismo motor que el panel del odontologo. -->
+              <div id="cd-extra-recepcion" class="flex flex-col gap-8 mt-10"></div>
             </div>
           </div>
         </div>
@@ -264,7 +285,7 @@
               <!-- Barra del visor -->
               <div class="flex items-center justify-between px-4 py-3 border-b border-outline-variant bg-surface-container shrink-0">
                 <div class="flex items-center gap-3">
-                  <span class="material-symbols-outlined text-primary text-[20px]">view_in_ar</span>
+                  <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">view_in_ar</span>
                   <div class="flex flex-col leading-tight">
                     <span class="font-label-sm font-bold text-on-surface" id="stl-filename">Visor 3D de STL · local</span>
                     <span class="font-mono text-[10px] text-on-surface-variant opacity-70">100% offline · la malla no sale del equipo · L6</span>
@@ -272,7 +293,7 @@
         </div>
                 <div class="flex items-center gap-2">
                   <button id="stl-open-btn" type="button" class="flex items-center gap-1.5 bg-primary text-on-primary px-3 py-1.5 rounded-lg font-label-sm font-bold hover:opacity-90">
-                    <span class="material-symbols-outlined text-[16px]">folder_open</span>
+                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">folder_open</span>
                     Abrir STL
                   </button>
                   <input id="stl-file-input" type="file" accept=".stl" class="hidden">
@@ -283,13 +304,13 @@
                 <canvas id="stl-canvas" class="block w-full h-full"></canvas>
                 <!-- Estado vacío -->
                 <div id="stl-empty" class="absolute inset-0 flex flex-col items-center justify-center text-center px-8 text-on-surface-variant pointer-events-none">
-                  <span class="material-symbols-outlined text-[56px] opacity-30 mb-3">view_in_ar</span>
+                  <span class="material-symbols-outlined text-[56px] opacity-30 mb-3" aria-hidden="true">view_in_ar</span>
                   <p class="font-bold text-on-surface mb-1">Abre un archivo .stl local</p>
                   <p class="text-body-sm max-w-sm">La malla se renderiza en tu equipo con three.js. No se sube nada a la nube ni se muestran telemetrías de hardware inventadas (L4).</p>
                 </div>
                 <!-- Error -->
                 <div id="stl-error" class="absolute inset-0 hidden flex-col items-center justify-center text-center px-8 text-error bg-white/90" data-state="error">
-                  <span class="material-symbols-outlined text-[48px] mb-2">error</span>
+                  <span class="material-symbols-outlined text-[48px] mb-2" aria-hidden="true">error</span>
                   <p class="font-bold mb-1" id="stl-error-title">No se pudo leer el STL</p>
                   <p class="text-body-sm max-w-sm" id="stl-error-msg"></p>
                 </div>
@@ -304,10 +325,16 @@
             </div>
             <!-- Panel lateral: chat/traza real del rol laboratorio -->
             <aside class="w-[360px] shrink-0 flex flex-col gap-gutter overflow-hidden">
+              <!-- M-076 - las ordenes de laboratorio reales de la cuenta, por
+                   el mismo puente de datos. Antes el tecnico tenia el visor 3D
+                   y el chat, pero ningun sitio donde ver que hay pendiente. -->
+              <div class="bg-surface-container-low border border-outline-variant rounded-xl p-4 shrink-0 max-h-[42%] overflow-y-auto soft-shadow">
+                <div id="cd-extra-lab" class="flex flex-col gap-6"></div>
+              </div>
               <div class="flex-1 bg-surface-container-low border border-outline-variant rounded-xl flex flex-col overflow-hidden soft-shadow">
                 <div class="px-6 py-4 border-b border-outline-variant bg-surface-container flex justify-between items-center shrink-0">
                   <h2 class="font-label-sm text-primary uppercase tracking-widest">Lab Agent — traza real</h2>
-                  <span class="material-symbols-outlined text-[20px] text-primary">biotech</span>
+                  <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">biotech</span>
                 </div>
                 <div class="flex-1 overflow-y-auto thought-stream p-6 space-y-4 text-body-sm" id="lab-thought-stream">
                   <p class="text-on-surface-variant text-[12px]">Escribe una consulta abajo (ej. "resume la ficha CAD de la prótesis #442") para ver aquí los pasos reales del agente.</p>
@@ -323,16 +350,16 @@
       </section>
 
       <!-- ─── MODO AUTOMATIZACIONES ─── -->
-      <section id="panel-auto" class="mode-panel flex-1 flex flex-col items-center justify-center text-center px-10 text-on-surface-variant overflow-y-auto py-8" aria-label="Automatizaciones del consultorio" hidden>
+      <section id="panel-auto" class="mode-panel flex-1 flex flex-col items-center text-center px-10 text-on-surface-variant overflow-y-auto py-8" aria-label="Automatizaciones del consultorio" hidden>
         <!-- §UI-2026-08-02 · antes auto_awesome (chispas genericas de Google AI,
              sin relacion con odontologia). schedule = cronogramas/recetas locales,
              consistente con lo que este panel promete.
              A-09 · el panel deja de ser un cartel: dice qué será, qué falta y qué
              automatiza EIR HOY. No muestra recetas de ejemplo inventadas — sería
              la primera mentira que lee alguien que acaba de instalar la app. -->
-        <span class="material-symbols-outlined text-[64px] opacity-30 mb-4">schedule</span>
+        <span class="material-symbols-outlined text-[64px] opacity-30 mb-4" aria-hidden="true">schedule</span>
         <h3 class="text-headline-sm font-bold text-on-surface mb-2">Automatizaciones</h3>
-        <p class="max-w-lg text-body-sm mb-6">Aquí vivirán las <b>recetas</b>: una instrucción que guardas una vez y disparas con un botón cuando la necesitas. <b>Todavía no está implementado</b> — no hay motor de recetas en el escritorio, y preferimos decírtelo antes que enseñarte ejemplos que no funcionan.</p>
+        <p class="max-w-lg text-body-sm mb-6">Aquí viven las <b>recetas</b>: una instrucción que guardas una vez y disparas con un botón cuando la necesitas. La ejecuta el rol activo, con las mismas zonas de autonomía y aprobaciones que ya protegen al resto del sistema.</p>
 
         <div class="max-w-lg w-full grid gap-3 text-left">
           <div class="rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
@@ -343,15 +370,96 @@
             <p class="font-label-caps text-[10px] text-primary font-bold tracking-wide">LA REGLA QUE HEREDARÁ</p>
             <p class="text-[12px] text-on-surface leading-snug mt-1">EIR prepara; <b>el clic lo das tú</b>. Ninguna automatización le escribirá a un paciente por su cuenta: del otro lado hay una persona, y esa frontera no se negocia.</p>
           </div>
-        </div>
+                  <!-- M-076 - las automatizaciones REALES de la cuenta, no un cartel.
+               Mismo motor de bloques que los paneles Cowork; misma regla: si no
+               se pueden traer, lo dice. -->
+          <div id="cd-extra-auto" class="flex flex-col gap-6 mt-4"></div>
+
+          <!-- A-09 · Recetas: instrucción guardada + rol que la ejecuta.
+               GET/POST/DELETE /api/shell/recetas los sirve otro agente en
+               paralelo; esto codifica contra ese contrato. `habilitado` nace
+               en falso (L10) — mientras lo esté, esta caja no reemplaza al
+               texto de arriba, solo agrega el estado real del interruptor.
+
+               Cinco ramas, nunca mezcladas (A-08): cargando · error ("no pude
+               preguntar") · apagado (decisión válida, no es error) · vacío
+               ("no hay nada") · con datos. Confundir "apagado"/"vacío" con
+               "error" le mentiría al doctor sobre por qué no ve nada. -->
+          <div id="recetas-widget" class="rounded-xl border border-outline-variant bg-surface-container-low px-4 py-4 mt-4">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <p class="font-label-caps text-[10px] text-primary font-bold tracking-wide">TUS RECETAS · <span id="recetas-rol-label"></span></p>
+              <button type="button" id="recetas-recargar-btn" class="flex items-center gap-1.5 text-on-surface-variant hover:text-primary text-[11px] font-bold transition-colors">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
+                Actualizar
+              </button>
+            </div>
+
+            <!-- cargando. OJO: el `hidden` nativo empata en especificidad con
+                 `.flex` y pierde por orden de cascada (Tailwind define `.flex`
+                 DESPUES del reset `[hidden]{display:none}`) — verificado a
+                 mano contra tailwind_desktop.css. Por eso cada rama envuelve
+                 su fila flex en un DIV exterior sin clase de layout: el
+                 `hidden` se aplica ahí, donde no compite con nada. -->
+            <div id="recetas-cargando" hidden>
+              <div class="flex items-center gap-2 text-on-surface-variant text-[12px] py-3">
+                <span class="material-symbols-outlined animate-spin text-[16px]" aria-hidden="true">progress_activity</span>
+                Consultando tus recetas…
+              </div>
+            </div>
+
+            <!-- error: "no pude preguntar" -->
+            <div id="recetas-error" hidden>
+              <div class="rounded-lg border border-error/30 bg-error/5 px-3 py-2.5 flex items-start gap-2.5">
+                <span class="material-symbols-outlined text-error text-[18px]" aria-hidden="true">cloud_off</span>
+                <div>
+                  <p class="font-bold text-on-surface text-[12px]">No pude consultar tus recetas</p>
+                  <p class="text-[11px] text-on-surface-variant mt-0.5" id="recetas-error-motivo"></p>
+                </div>
+              </div>
+            </div>
+
+            <!-- apagado: decisión válida (interruptor en 0), no es un error -->
+            <p id="recetas-apagado" class="text-[12px] text-on-surface-variant leading-snug py-1" hidden>
+              Las recetas todavía no están activadas en este consultorio. Cuando lo estén, vas a poder guardarlas y dispararlas desde acá.
+            </p>
+
+            <!-- habilitado + consultado: vacío o con datos, más el formulario.
+                 El wrapper interior es SIEMPRE flex (nunca se le toca `hidden`
+                 a él); el `hidden` real vive en #recetas-cuerpo, que no carga
+                 clase de layout propia. -->
+            <div id="recetas-cuerpo" hidden>
+              <div class="flex flex-col gap-3">
+                <!-- vacío: se preguntó y no hay nada, es un dato, no un error -->
+                <p id="recetas-vacio" class="text-[12px] text-on-surface-variant py-1" hidden>
+                  No tienes recetas guardadas para este rol todavía.
+                </p>
+                <div id="recetas-lista-wrap" hidden>
+                  <ul id="recetas-lista" class="flex flex-col gap-2"></ul>
+                </div>
+
+                <form id="recetas-form" class="rounded-lg border border-outline-variant bg-white p-3 flex flex-col gap-2">
+                  <p class="font-label-caps text-[10px] text-on-surface-variant font-bold tracking-wide">GUARDAR UNA RECETA NUEVA</p>
+                  <input id="recetas-nombre" type="text" maxlength="80" required
+                         placeholder="Nombre (ej. Resumen ficha CAD)"
+                         class="w-full border border-outline-variant rounded-lg px-3 py-2 text-[12px] outline-none focus:border-primary bg-white">
+                  <textarea id="recetas-instruccion" maxlength="4000" rows="3" required
+                            placeholder="La instrucción exacta que EIR va a ejecutar…"
+                            class="w-full border border-outline-variant rounded-lg px-3 py-2 text-[12px] outline-none focus:border-primary bg-white resize-none"></textarea>
+                  <p id="recetas-form-error" class="text-[11px] text-error font-bold" hidden></p>
+                  <button type="submit" id="recetas-guardar-btn" class="btn-primary text-[12px] px-3 py-2">Guardar receta</button>
+                </form>
+              </div>
+            </div>
+          </div>
+</div>
       </section>
 
       <!-- Traza agéntica del modo Chat (colapsable). Sticky, no fixed con left calc. -->
       <details id="trace-panel" class="sticky bottom-20 mx-margin z-30 bg-surface-container-low border border-outline-variant rounded-2xl organic-shadow overflow-hidden" hidden>
         <summary class="flex items-center gap-3 p-4 cursor-pointer select-none">
-          <span class="material-symbols-outlined text-primary text-[18px]">terminal</span>
+          <span class="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">terminal</span>
           <span class="font-label-caps text-[11px] text-primary font-black">PROCESO DE ANÁLISIS · traza real</span>
-          <span class="material-symbols-outlined text-on-surface-variant text-[18px] ml-auto">expand_more</span>
+          <span class="material-symbols-outlined text-on-surface-variant text-[18px] ml-auto" aria-hidden="true">expand_more</span>
         </summary>
         <div class="p-5 space-y-3 agent-trace-gradient max-h-[280px] overflow-y-auto" id="trace-content"></div>
       </details>
@@ -474,7 +582,7 @@
           <p class="text-[12px] text-on-surface-variant mt-1 leading-snug">Cómo está trabajando EIR en este equipo ahora mismo.</p>
         </div>
         <button type="button" id="settings-close-btn" class="p-1.5 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant shrink-0" aria-label="Cerrar configuración">
-          <span class="material-symbols-outlined text-[20px]">close</span>
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
         </button>
       </div>
 
@@ -540,10 +648,14 @@
           </p>
         </div>
         <button type="button" id="guia-close-btn" class="p-1.5 hover:bg-surface-container-high rounded-full transition-colors text-on-surface-variant shrink-0" aria-label="Cerrar guía">
-          <span class="material-symbols-outlined text-[20px]">close</span>
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
         </button>
       </div>
-      <div id="guia-contenido" class="flex-1 overflow-y-auto px-6 py-4 flex flex-col gap-3"></div>
+      <!-- min-h-0 (M-083): un hijo flex-1 con overflow-y-auto NO encoge sin esto -- su
+           min-height por defecto es auto, asi que crece con el contenido y empuja el
+           boton "Entendido" fuera de la pantalla. Con 4 roles cabia y no se veia; con
+           6 el doctor quedaba encerrado en la guia sin poder cerrarla. -->
+      <div id="guia-contenido" class="flex-1 min-h-0 overflow-y-auto px-6 py-4 flex flex-col gap-3"></div>
       <div class="px-6 py-4 border-t border-outline-variant shrink-0">
         <button type="button" id="guia-listo-btn" class="btn-primary w-full text-[12px] px-3 py-2.5">Entendido</button>
       </div>

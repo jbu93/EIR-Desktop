@@ -108,3 +108,43 @@ class ClienteDatosMed:
         distinto de "no pude preguntar" (eso levanta DatosNoDisponibles).
         """
         return self._get("/api/med/agenda/dia", {"fecha": fecha})
+
+    # ─── Odontólogo ────────────────────────────────────────
+    def historias(self) -> dict:
+        """Las historias clínicas del doctor: `{ok, historias: [...]}`.
+
+        Cada una trae `{id, paciente_id, cerrada, diagnostico, actualizado_en}`.
+        Lo que importa en el escritorio es `cerrada`: una historia abierta es
+        trabajo pendiente, y hoy el doctor no tiene dónde verlo de un vistazo.
+        """
+        return self._get("/api/med/historias")
+
+    def ortodoncia(self) -> dict:
+        """Resumen de casos de ortodoncia activos.
+
+        Si el módulo está apagado la web responde 503 y `_get` levanta
+        `DatosNoDisponibles` — que es lo correcto: "no pude preguntar" y NO
+        "no hay casos". Confundir esas dos cosas es cómo una UI empieza a mentir.
+        """
+        return self._get("/api/med/ortodoncia")
+
+    # ─── Recepción ─────────────────────────────────────────
+    def solicitudes(self) -> dict:
+        """Solicitudes de valoración que llegaron por el portal del paciente."""
+        return self._get("/api/med/solicitudes")
+
+    def recall(self) -> dict:
+        """A quién hay que recontactar hoy y por qué (control, cita perdida,
+        tratamiento abierto). Es el GAP3 de la comparativa, ya resuelto en la
+        web: acá solo se trae a la pantalla del escritorio."""
+        return self._get("/api/med/recall")
+
+    # ─── Laboratorio ───────────────────────────────────────
+    def ordenes_lab(self) -> dict:
+        """Órdenes de laboratorio: `{ok, ordenes: [...]}`.
+
+        Cada una trae `{id, paciente_nombre, trabajo, diente_fdi, material,
+        color, fecha_entrega, estado}`; `estado` ∈ recibido · en_diseno ·
+        impreso · entregado (`core/medcore/lab.ESTADOS`).
+        """
+        return self._get("/api/med/ordenes")

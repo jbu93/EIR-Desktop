@@ -34,7 +34,16 @@ Se corre con:
 """
 from __future__ import annotations
 
+import sys
 import urllib.error
+from pathlib import Path
+
+# §M-066 · Sin rutas absolutas de una máquina concreta: este archivo se sincroniza
+# al repo público, y allá esas rutas no existen. Se derivan del propio archivo.
+_RAIZ = Path(__file__).resolve().parents[2]
+for _p in (_RAIZ, _RAIZ / "eir_desktop_v1"):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 import pytest
 

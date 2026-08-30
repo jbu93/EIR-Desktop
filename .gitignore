@@ -26,3 +26,8 @@ logs/
 build_frontend/node_modules/
 build_frontend/*.css
 !build_frontend/input.css
+
+# Lo escribe build_desktop.spec al compilar, con el commit exacto de ESE
+# binario. Versionarlo lo dejaria viejo, y un dato de procedencia obsoleto
+# es peor que ninguno: parece un dato.
+core_desktop/_build_info.py

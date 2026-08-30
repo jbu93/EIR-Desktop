@@ -10,15 +10,15 @@ Se verifica sobre el HTML real servido por la app del sandbox, no sobre texto
 de un archivo (estilo CEN-F5-08).
 
 Se corre con:
-    python -m pytest tests/test_enlace_registro.py -q
+    python -m pytest eir_desktop_v1/tests/test_enlace_registro.py -q
 """
 from __future__ import annotations
 
 import re
 import sys
-from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, r"C:\PROYECTOS_DEV\DEV_DR_EIR_V1")
+sys.path.insert(0, r"C:\PROYECTOS_DEV\DEV_DR_EIR_V1\eir_desktop_v1")
 
 
 def _html_modal():

@@ -12,6 +12,11 @@ NO toca ``routes_narrativa.py`` (produccion). Define ``bp_desktop`` que:
                                    (util para inspeccionar el mock).
   - POST /api/shell/actualizar  · inicia descarga+verificación del .exe nuevo (D078)
   - GET  /api/shell/actualizar/progreso  · polling del estado de actualización
+  - GET    /api/shell/recetas                       · lista recetas guardadas (M-083/A-09)
+  - POST   /api/shell/recetas                       · guarda una receta nueva
+  - DELETE /api/shell/recetas/<receta_id>            · borra una receta
+  - POST   /api/shell/recetas/<receta_id>/disparar   · corre la receta por el
+                                                        mismo camino que el chat
 """
 from __future__ import annotations
 
@@ -21,7 +26,10 @@ from flask import Blueprint, jsonify, request
 
 bp_desktop = Blueprint("bp_desktop", __name__)
 
-_ROLES = ("odontologo", "recepcion", "laboratorio", "marketing")
+# M-083 - seis roles, los del consultorio real. Cada uno tiene su runner y su
+# frontera declarada en data/autonomia_zonas.json; el orden es el del selector.
+_ROLES = ("odontologo", "recepcion", "laboratorio", "marketing",
+          "auxiliar", "gerencia")
 
 # ─── Auto-update state (D078) ───
 _ESTADO_UPDATE: dict = {"fase": "inactivo", "progreso": 0, "detalle": ""}
@@ -48,6 +56,8 @@ def _resolver_runner(rol: str):
         "recepcion":   "runner_recepcion",
         "laboratorio": "runner_laboratorio",
         "marketing":   "runner_marketing",
+        "auxiliar":    "runner_auxiliar",
+        "gerencia":    "runner_gerencia",
     }
     if rol not in runners:
         raise ValueError(f"rol desconocido: {rol!r}")
@@ -89,6 +99,53 @@ def datos_agenda_dia():
         return jsonify(ok=False, motivo=e.motivo, codigo=e.codigo), 200
     return jsonify(ok=True, **{k: v for k, v in datos.items() if k != "ok"}), 200
 
+
+
+# §M-076 · Las lecturas del consultorio que alimentan los paneles Cowork.
+#
+# LISTA BLANCA, no un proxy. Un `/api/datos/<lo-que-sea>` que reenviara a
+# `/api/med/<lo-que-sea>` convertiria al escritorio en un proxy abierto hacia
+# la cuenta del doctor: cualquier codigo corriendo en su maquina podria pedirle
+# datos que este panel no necesita. Lo que no esta declarado aca, no se sirve.
+#
+# Todas son de LECTURA. El escritorio muestra; para crear o modificar, manda a
+# la web. Es la decision de M-076: no hay dos sitios que puedan cerrar una
+# historia clinica.
+_LECTURAS = {
+    "historias": lambda c: c.historias(),
+    "ortodoncia": lambda c: c.ortodoncia(),
+    "solicitudes": lambda c: c.solicitudes(),
+    "recall": lambda c: c.recall(),
+    "ordenes": lambda c: c.ordenes_lab(),
+}
+
+
+@bp_desktop.get("/api/datos/<nombre>")
+def datos_consultorio(nombre: str):
+    """§M-076 · Una lectura del consultorio, por nombre declarado.
+
+    Mismo contrato de tres estados que `/api/datos/agenda/dia`, porque el
+    frontend lo lee igual:
+
+        ok=True  + datos    → hay dato
+        ok=True  + vacio    → se preguntó y no hay nada (dato real)
+        ok=False + motivo   → NO se pudo preguntar (sesión, red, módulo apagado)
+
+    El tercer caso incluye el 503 de un módulo apagado en la cuenta: "no pude
+    preguntar" y NO "no hay casos". Son cosas distintas y no se mezclan.
+    """
+    lectura = _LECTURAS.get(nombre)
+    if lectura is None:
+        return jsonify(ok=False, motivo=f"lectura no declarada: {nombre}"), 404
+    try:
+        from .core_desktop.cliente_datos_med import ClienteDatosMed, DatosNoDisponibles
+    except ImportError:
+        from core_desktop.cliente_datos_med import ClienteDatosMed, DatosNoDisponibles
+    try:
+        datos = lectura(ClienteDatosMed())
+    except DatosNoDisponibles as e:
+        return jsonify(ok=False, motivo=e.motivo, codigo=e.codigo), 200
+    return jsonify(ok=True, **{k: v for k, v in datos.items() if k != "ok"}), 200
 
 @bp_desktop.get("/api/shell/guia")
 def guia_uso():
@@ -407,6 +464,14 @@ def conversar():
     # M-055 · aprobación humana emitida en un turno anterior. Vale una sola vez
     # y solo para la herramienta y los argumentos exactos que el doctor aprobó.
     token_aprobacion = (payload.get("token_aprobacion") or "").strip() or None
+    # §M-071 · QUÉ fue lo aprobado. Las tools de memoria de paciente se ejecutan
+    # en la nube, y allá el reintento necesita saber qué re-ejecutar en vez de
+    # confiar en que el modelo repita la misma petición. El token sigue siendo
+    # el que autoriza: esto solo dice a qué se refiere.
+    herramienta_aprobada = (payload.get("herramienta_aprobada") or "").strip() or None
+    argumentos_aprobados = payload.get("argumentos_aprobados") or None
+    if argumentos_aprobados is not None and not isinstance(argumentos_aprobados, dict):
+        return jsonify(error="argumentos_aprobados_invalidos", code=400), 400
     # M-057 · paradigma de ejecución (plan/build/auto) + plan aprobado y su token.
     paradigma = (payload.get("paradigma") or "build").strip() or "build"
     max_pesos = payload.get("max_pesos")
@@ -430,12 +495,26 @@ def conversar():
         runner = _resolver_runner(rol)
         resultado = runner.ejecutar_local(mensaje, historial, habilitar_loop=True,
                                           token_aprobacion=token_aprobacion,
+                                          herramienta_aprobada=herramienta_aprobada,
+                                          argumentos_aprobados=argumentos_aprobados,
                                           paradigma=paradigma,
                                           max_pesos=max_pesos,
                                           plan=plan,
                                           token_plan=token_plan,
                                           preguntas_hechas=preguntas_hechas)
-        return jsonify(rol=rol, resultado=resultado)
+        # M-076 - la ventana de contexto tenia medidor y no tenia tablero.
+        # contexto_chat.diagnostico() existe desde M-043 y NO lo llamaba nadie:
+        # el doctor no tenia forma de saber cuanto lleva la conversacion ni
+        # cuando EIR empezo a recortar historia. "completo: false" es
+        # exactamente la respuesta a "por que se le olvido lo que le dije".
+        # Nunca tumba el turno: si falla, se responde igual sin el dato.
+        ctx = None
+        try:
+            from core import contexto_chat
+            ctx = contexto_chat.diagnostico(historial)
+        except Exception:              # noqa: BLE001
+            ctx = None
+        return jsonify(rol=rol, resultado=resultado, contexto=ctx)
     except Exception as exc:               # noqa: BLE001
         return jsonify(error="runner_fallo", detalle=str(exc),
                        rol=rol, code=500), 500
@@ -477,3 +556,149 @@ def aprobar():
         return jsonify(error="aprobacion_invalida", motivo=str(exc), code=403), 403
 
     return jsonify(aprobado=True, tool=tool, huella=huella_args(tool, dict(args)))
+
+
+# ─── M-083 · A-09 · Recetas (instruccion guardada + disparo manual) ──────
+#
+# La doctrina completa esta en docs/10-alcance-automatizaciones.md: "no hay
+# que construir un runner, hay que darle recetas al que ya existe". Disparar
+# una receta es EXACTAMENTE el mismo _resolver_runner(rol).ejecutar_local()
+# de /api/shell/conversar, con la instruccion guardada en vez de tecleada.
+# Ningun camino de ejecucion nuevo, ninguna cola, ningun envio automatico.
+
+
+def _mod_recetas():
+    """Import perezoso del almacen de recetas.
+
+    Mismo patron que ``_mod_sesion()`` / ``_mod_actualizador()``: el try/except
+    es por el empaquetado (paquete completo vs modulo relativo dentro del
+    .exe), no una defensa contra que el modulo no exista.
+    """
+    try:
+        from .core_desktop import recetas
+        return recetas
+    except ImportError:
+        from core_desktop import recetas
+        return recetas
+
+
+def _usuario_id_recetas() -> str:
+    """La identidad que separa las recetas de cada doctor en ESTE PC.
+
+    El escritorio no tiene sesion HTTP multiusuario que resolver como la web
+    (``_med_user_id()`` ahi lee cookie/Bearer de un servidor compartido entre
+    muchas cuentas): aca hay UNA cuenta por instalacion, la misma que
+    ``sesion.py`` ya guarda para login/version/modo de inferencia. Se reusa
+    ese email como clave. Sin sesion iniciada las recetas siguen siendo
+    utiles (son locales, no dependen de la nube), asi que se usa una clave
+    fija en vez de negar el uso por completo.
+    """
+    email = (_mod_sesion().estado() or {}).get("email", "").strip()
+    return email or "_sin_sesion"
+
+
+@bp_desktop.get("/api/shell/recetas")
+def recetas_listar():
+    """Recetas guardadas del doctor, para pintar la pestaña Automatizaciones.
+
+    El interruptor apagado NO es un error: es el estado por defecto (L10).
+    Por eso, a diferencia de las otras tres rutas de recetas, esta responde
+    200 con habilitado=false y lista vacia en vez de 503 — la UI necesita
+    distinguir "todavia no se activo" de "algo se rompio", y un 503 aca se
+    leeria como lo segundo. Guardar/borrar/disparar SI son intentos reales de
+    usar una funcion apagada, y esas si devuelven 503.
+    """
+    mod = _mod_recetas()
+    if not mod.habilitado():
+        return jsonify(ok=True, habilitado=False, recetas=[])
+    recetas = mod.listar(_usuario_id_recetas())
+    return jsonify(ok=True, habilitado=True, recetas=recetas)
+
+
+@bp_desktop.post("/api/shell/recetas")
+def recetas_crear():
+    """Guarda una receta (instruccion + rol que la ejecuta)."""
+    mod = _mod_recetas()
+    if not mod.habilitado():
+        return jsonify(ok=False, error="recetas_desactivadas"), 503
+
+    payload = request.get_json(silent=True) or {}
+    nombre = (payload.get("nombre") or "").strip()
+    instruccion = (payload.get("instruccion") or "").strip()
+    rol = (payload.get("rol") or "").strip()
+
+    # Fail-closed antes de tocar el almacen: un rol que no existe no llega
+    # ni a intentarse guardar.
+    if rol not in _ROLES:
+        return jsonify(ok=False, error="rol_invalido",
+                       roles_aceptados=list(_ROLES)), 400
+    if not nombre or not instruccion:
+        return jsonify(ok=False, error="campos_incompletos"), 400
+
+    try:
+        receta = mod.guardar(_usuario_id_recetas(), nombre, instruccion, rol)
+    except ValueError as exc:
+        return jsonify(ok=False, error="receta_invalida", detalle=str(exc)), 400
+    return jsonify(ok=True, receta=receta)
+
+
+@bp_desktop.delete("/api/shell/recetas/<receta_id>")
+def recetas_borrar(receta_id: str):
+    """Borra una receta del doctor de ESTA maquina."""
+    mod = _mod_recetas()
+    if not mod.habilitado():
+        return jsonify(ok=False, error="recetas_desactivadas"), 503
+
+    borrada = mod.borrar(_usuario_id_recetas(), receta_id)
+    if not borrada:
+        return jsonify(ok=False, error="receta_no_encontrada"), 404
+    return jsonify(ok=True)
+
+
+@bp_desktop.post("/api/shell/recetas/<receta_id>/disparar")
+def recetas_disparar(receta_id: str):
+    """Dispara una receta por EXACTAMENTE el camino del chat (A-09 §3-4).
+
+    La frontera de rol (M-083/D139): la receta corre con el rol ACTIVO que
+    manda el request, nunca con el rol guardado en la receta. Si corriera con
+    el guardado, guardar una receta como "odontologo" y dispararla desde
+    "recepcion" seria una escalada de privilegios a un clic de distancia. La
+    respuesta siempre dice con que rol corrio de verdad.
+    """
+    mod = _mod_recetas()
+    if not mod.habilitado():
+        return jsonify(ok=False, error="recetas_desactivadas"), 503
+
+    payload = request.get_json(silent=True) or {}
+    rol_efectivo = (payload.get("rol") or "").strip()
+    if rol_efectivo not in _ROLES:
+        return jsonify(ok=False, error="rol_invalido",
+                       roles_aceptados=list(_ROLES)), 400
+
+    receta = mod.obtener(_usuario_id_recetas(), receta_id)
+    if receta is None:
+        return jsonify(ok=False, error="receta_no_encontrada"), 404
+
+    rol_guardado = receta.get("rol", "")
+    aviso = None
+    if rol_guardado and rol_guardado != rol_efectivo:
+        aviso = (f"Esta receta se guardo para el rol '{rol_guardado}'; se esta "
+                f"disparando desde '{rol_efectivo}' y corre con las herramientas "
+                f"de '{rol_efectivo}', no las de '{rol_guardado}'.")
+
+    try:
+        runner = _resolver_runner(rol_efectivo)
+        # Mismo llamado que /api/shell/conversar, sin historial (disparo
+        # manual de un solo turno) ni estado de aprobacion previo: si la
+        # instruccion pide una tool que exige HITL, el resultado vuelve con
+        # el mismo pedido de aprobacion que veria el doctor si la hubiera
+        # tecleado a mano, y el frontend lo resuelve por /api/shell/conversar
+        # como cualquier otro turno.
+        resultado = runner.ejecutar_local(receta.get("instruccion", ""), [],
+                                          habilitar_loop=True)
+    except Exception as exc:               # noqa: BLE001
+        return jsonify(ok=False, error="runner_fallo", detalle=str(exc),
+                       rol_efectivo=rol_efectivo, rol_guardado=rol_guardado), 500
+
+    return jsonify(ok=True, rol_efectivo=rol_efectivo, rol_guardado=rol_guardado,
+                   aviso=aviso, resultado=resultado)

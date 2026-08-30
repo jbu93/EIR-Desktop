@@ -109,6 +109,24 @@ class TestTrazaConHerramientaSigueIntacta:
         ])
         monkeypatch.setattr(mod, "resolver_cliente", lambda rol=None, **kw: cliente)
 
+        # §M-070 · El nombre del test dice "tool_call FALLIDO", y el fallo tiene
+        # que ser DETERMINISTA. Antes no se estubeaba el ejecutor, así que
+        # `buscar_evidencia_cientifica` salía a Europe PMC de verdad y el "fallo"
+        # dependía de que el servicio estuviera lento. El 2026-08-20 empezó a
+        # tardar 17,9 s contra un read-timeout de 12 s y el test se puso rojo sin
+        # que nadie tocara el código que prueba.
+        #
+        # Un test unitario que depende de internet no prueba el código: prueba la
+        # red de quien lo corre.
+        from core import shell_tools
+
+        def _falla_siempre(**_):
+            return {"ok": False, "motivo": "servicio_no_disponible",
+                    "resumen": "No pude consultar la literatura ahora."}
+
+        monkeypatch.setitem(shell_tools.TOOLS_EXEC,
+                            "buscar_evidencia_cientifica", _falla_siempre)
+
         out = mod.ejecutar_local("dame evidencia de algo", historial=[])
 
         assert out["pasos"], "debia haber al menos un paso ejecutado"

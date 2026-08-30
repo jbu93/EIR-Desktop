@@ -359,12 +359,28 @@ def _verificar_p14_workflow_leer_stl_real() -> tuple[bool, str]:
         if not probe_stl.is_file():
             return False, f"FAIL: no existe STL de prueba en {probe_stl} (correr spike_probe primero)"
 
-        # Registrar handler REAL (no mock)
-        registrar("leer_stl_local", leer_stl_local)
+        # §M-085 · Las tools de archivos del paciente estan CONFINADAS a las
+        # carpetas que el doctor declara (`EIR_CARPETAS_PACIENTE`; sin ella,
+        # Documentos). El STL de prueba vive dentro del repo, asi que la tool lo
+        # niega con `fuera_de_carpetas_autorizadas` — correctamente.
+        #
+        # Lo que P14 comprueba es que `leer_stl_local` sea REAL y devuelva
+        # metadatos, no el confinamiento: eso tiene sus propios tests. Asi que el
+        # test declara su carpeta, que es lo que haria un doctor con sus escaneos.
+        antes = os.environ.get("EIR_CARPETAS_PACIENTE")
+        os.environ["EIR_CARPETAS_PACIENTE"] = str(probe_stl.parent)
+        try:
+            # Registrar handler REAL (no mock)
+            registrar("leer_stl_local", leer_stl_local)
 
-        wf = WorkflowDef([{"tool": "leer_stl_local", "args": {"ruta": str(probe_stl)}}], nombre="smoke-fase2-stl")
+            wf = WorkflowDef([{"tool": "leer_stl_local", "args": {"ruta": str(probe_stl)}}], nombre="smoke-fase2-stl")
 
-        res = WorkflowOrchestrator().ejecutar(wf, {"rol": "odontologo"})
+            res = WorkflowOrchestrator().ejecutar(wf, {"rol": "odontologo"})
+        finally:
+            if antes is None:
+                os.environ.pop("EIR_CARPETAS_PACIENTE", None)
+            else:
+                os.environ["EIR_CARPETAS_PACIENTE"] = antes
         if res.get("estado") != "completo":
             return False, f"FAIL: estado {res.get('estado')!r}, esperaba 'completo': {res.get('resumen')}"
         if not res.get("pasos") or len(res["pasos"]) != 1:

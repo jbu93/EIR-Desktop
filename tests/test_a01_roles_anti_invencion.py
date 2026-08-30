@@ -42,6 +42,10 @@ import pytest
     ("core_desktop.runner_recepcion", "SISTEMA_RECEPCION"),
     ("core_desktop.runner_laboratorio", "SISTEMA_LABORATORIO"),
     ("core_desktop.runner_marketing", "SISTEMA_MARKETING"),
+    # §M-042 · el odontologo se sumo tarde: era el UNICO de los cuatro sin la
+    # clausula completa, y es el rol que mas daño puede hacer. Que el test que
+    # existia para esto lo excluyera es lo que lo mantuvo invisible.
+    ("core_desktop.runner_odontologo", "SISTEMA_ODONTOLOGO"),
 ])
 def test_los_tres_roles_tienen_clausula_anti_invencion(modulo, constante):
     prompt = getattr(importlib.import_module(modulo), constante)
