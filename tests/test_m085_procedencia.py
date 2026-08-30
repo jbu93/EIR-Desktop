@@ -19,6 +19,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[1]
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
@@ -144,3 +146,117 @@ def test_el_archivo_generado_esta_fuera_de_git():
     que ninguno."""
     ignore = (REPO / ".gitignore").read_text(encoding="utf-8")
     assert "_build_info.py" in ignore
+
+
+# ─── M-086 · el bucle de actualizacion tiene que TERMINAR ─────────────────
+#
+# EL BUG QUE ESTOS TESTS REPRODUCEN
+#
+#   servidor        : disponible 1.2.0-beta
+#   el .exe dice    : actual 1.0.0        <- siempre, haga lo que haga
+#   descarga, verifica, reemplaza el binario
+#   el .exe NUEVO   : actual 1.0.0        <- otra vez  ->  ofrece sin fin
+#
+# El Soberano lo vivio: "actualizo y sigue quedando en la v1.0.0; le presiono
+# actualizar y vuelve a abrir la misma interfaz".
+#
+# Lo cazable NO era el string: `smoke_agente_local.py` ya comprobaba que
+# `version_actual()` fuera un string no vacio, y "1.0.0" lo es siempre. El
+# invariante es que **el bucle termine**.
+
+class _BinarioFalso:
+    """Simula un .exe empaquetado con una PRODUCT_VERSION horneada."""
+
+    def __init__(self, monkeypatch, version):
+        from core_desktop import actualizador, procedencia
+        self.act = actualizador
+        monkeypatch.setattr(procedencia, "empaquetado", lambda: True)
+        monkeypatch.setattr(procedencia, "_de_build_info",
+                            lambda: {"product_version": version,
+                                     "git_commit": "abc123", "build_date": "hoy"})
+        monkeypatch.setattr(actualizador, "corriendo_desde_fuente", lambda: False)
+        actualizador._ULTIMO_ESTADO, actualizador._ULTIMO_TS = None, 0.0
+
+
+def test_m086_el_binario_reporta_la_version_publicada_no_la_del_repo(monkeypatch):
+    """Es el bug, no una parafrasis: antes devolvia `__version__` = 1.0.0."""
+    from core_desktop import actualizador
+    _BinarioFalso(monkeypatch, "1.2.1-beta")
+    assert actualizador.version_actual() == "1.2.1-beta"
+    assert actualizador.version_actual() != "1.0.0"
+
+
+def test_m086_el_bucle_termina(monkeypatch):
+    """EL INVARIANTE. Un binario que ya es la version publicada NO se ofrece
+    actualizarse a si mismo. Sin esto, cada actualizacion pide otra."""
+    from core_desktop import actualizador
+
+    _BinarioFalso(monkeypatch, "1.2.1-beta")
+    monkeypatch.setattr(actualizador, "_pedir_senal",
+                        lambda: {"ok": True, "version_desktop": "1.2.1-beta",
+                                 "url_windows": "https://x/y.exe", "sha256": "0" * 64},
+                        raising=False)
+    # La senal se pide por red; se simula respondiendo la MISMA version.
+    import json as _json
+
+    class _Resp:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def read(self):
+            return _json.dumps({"ok": True, "version_desktop": "1.2.1-beta",
+                                "url_windows": "https://x/y.exe",
+                                "sha256": "0" * 64}).encode()
+
+    monkeypatch.setattr(actualizador.urllib.request, "urlopen",
+                        lambda *a, **k: _Resp())
+    est = actualizador.estado(force=True)
+    assert est["actual"] == "1.2.1-beta"
+    assert est["disponible"] == "1.2.1-beta"
+    assert est["hay_actualizacion"] is False, (
+        "el binario se ofrece actualizarse a SI MISMO: ese es el bucle infinito")
+
+
+def test_m086_un_build_sin_version_no_ofrece_nada(monkeypatch):
+    """`sin_release` es lo que quedo horneado al compilar sin
+    `EIR_DESKTOP_VERSION`. Con el, `version_actual()` caia a "1.0.0" —menor que
+    cualquier release— y el bucle empezaba.
+
+    Un binario que no sabe que version es tiene un defecto de BUILD. Ofrecerle
+    al doctor una actualizacion eterna es peor que no ofrecerle ninguna: la
+    segunda se nota y se arregla; la primera lo deja apretando un boton que
+    nunca termina."""
+    from core_desktop import actualizador
+    _BinarioFalso(monkeypatch, actualizador.SIN_RELEASE)
+
+    # Se ANOTA la llamada en vez de lanzar: `estado()` envuelve la red en un
+    # `except Exception` —hace bien— y se tragaria el assert, dejando un
+    # KeyError confuso en vez del motivo real.
+    salio_a_la_red = []
+    monkeypatch.setattr(actualizador.urllib.request, "urlopen",
+                        lambda *a, **k: salio_a_la_red.append(1))
+
+    est = actualizador.estado(force=True)
+    assert not salio_a_la_red, (
+        "pidio la senal pese a no saber que version es: sin cortar antes, "
+        "compara contra 1.0.0 y arranca el bucle")
+    assert est.get("motivo") == "build_sin_version", est
+    assert est.get("hay_actualizacion") is False, est
+    assert "version" in str(est.get("detalle", "")).lower()
+
+
+@pytest.mark.parametrize("basura", ["", "desconocido", "sin_release", "beta"])
+def test_m086_una_version_no_comparable_no_arranca_el_bucle(monkeypatch, basura):
+    """`_claves()` de algo sin digitos da (0,0,0) — mas viejo que cualquier
+    release. Una version que no se puede comparar no es una version."""
+    from core_desktop import actualizador
+    _BinarioFalso(monkeypatch, basura)
+    assert actualizador.version_publicada() is None
+
+
+def test_m086_desde_el_fuente_sigue_sin_ofrecer(monkeypatch):
+    """D141 intacto: un checkout no es una instalacion vieja."""
+    from core_desktop import actualizador
+    actualizador._ULTIMO_ESTADO, actualizador._ULTIMO_TS = None, 0.0
+    est = actualizador.estado(force=True)
+    assert est["hay_actualizacion"] is False
+    assert est["motivo"] == "corriendo_desde_fuente"

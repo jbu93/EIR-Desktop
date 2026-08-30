@@ -50,8 +50,58 @@ def _base_url() -> str:
     return os.getenv("EIR_CLOUD_URL", "https://eirdr.com").strip().rstrip("/") or "https://eirdr.com"
 
 
+# Lo que un build escribe cuando nadie le dijo que version es. No es un numero.
+SIN_RELEASE = "sin_release"
+
+
+def version_publicada() -> str | None:
+    """La version que ESTE binario declara ser, horneada al compilar. §M-086.
+
+    None si no se sabe: o corre desde el fuente (no hay release), o se compilo
+    sin `EIR_DESKTOP_VERSION` y quedo `sin_release`.
+    """
+    if corriendo_desde_fuente():
+        return None
+    try:
+        from core_desktop import procedencia
+        v = str(procedencia.info().get("product_version") or "").strip()
+    except Exception:                    # noqa: BLE001 — sin procedencia, no se sabe
+        return None
+    if not v or v in (SIN_RELEASE, procedencia.DESCONOCIDO):
+        return None
+    # Tiene que ser comparable: `_claves` de algo sin digitos da (0,0,0), que
+    # haria parecer el binario mas viejo que cualquier release. Eso es el bucle.
+    return v if any(ch.isdigit() for ch in v) else None
+
+
 def version_actual() -> str:
-    return __version__
+    """Que version dice ser esto. §M-086 — EL BUCLE INFINITO.
+
+    ESTO DEVOLVIA `__version__` SIEMPRE, TAMBIEN DENTRO DEL .EXE.
+
+    `__version__` vale "1.0.0" en el repo privado a proposito (`ESTADO.md`): es
+    el numero del REPO, no el del release, y D137 dice que no se mueve. Pero
+    quien lo leia era el actualizador, y para el actualizador ese numero es una
+    mentira sobre el binario instalado. La cadena que producia:
+
+        servidor        : disponible 1.2.0-beta
+        el .exe dice    : actual 1.0.0        <- siempre, haga lo que haga
+        _comparar(...)  : 1  ->  hay_actualizacion = True
+        descarga, verifica el sha256, reemplaza el binario
+        el .exe NUEVO   : actual 1.0.0        <- otra vez
+                          ->  vuelve a ofrecer. Sin fin.
+
+    El Soberano lo vivio: "actualizo y sigue quedando en la v1.0.0; le presiono
+    actualizar y vuelve a abrir la misma interfaz".
+
+    Lo cazable no era el string —"1.0.0" es un string valido y no vacio, que es
+    todo lo que el arnes comprobaba— sino que **el bucle no terminaba**. Ese es
+    el invariante que ahora se vigila.
+
+    `__version__` no se toca: sigue siendo correcto. Lo que cambia es quien lo
+    lee y cuando.
+    """
+    return version_publicada() or __version__
 
 
 def corriendo_desde_fuente() -> bool:
@@ -313,6 +363,28 @@ def estado(force: bool = False) -> dict:
         res = {"ok": True, "motivo": "corriendo_desde_fuente",
                "actual": version_actual(), "hay_actualizacion": False,
                "desde_fuente": True,
+               "auto_update": _auto_update_activo()}
+        _ULTIMO_ESTADO, _ULTIMO_TS = res, ahora
+        return res
+
+    # §M-086 - Un binario que no sabe que version es NO ofrece actualizarse.
+    #
+    # Si se compilo sin `EIR_DESKTOP_VERSION`, la procedencia queda en
+    # `sin_release` y `version_actual()` cae a `__version__` = "1.0.0" — un
+    # numero que SIEMPRE es menor que cualquier release. Resultado: ofrece
+    # actualizar, se actualiza, y vuelve a ofrecer. Para siempre.
+    #
+    # Eso es un defecto de BUILD, no del doctor. Ofrecerle una actualizacion
+    # eterna es peor que no ofrecerle ninguna: la segunda se nota y se arregla;
+    # la primera lo deja apretando un boton que nunca termina.
+    #
+    # Se corta antes de la red, igual que el caso del fuente.
+    if version_publicada() is None:
+        res = {"ok": False, "motivo": "build_sin_version",
+               "detalle": ("Este instalador se compilo sin declarar su version, "
+                           "asi que no puede saber si esta al dia. Descarga la "
+                           "ultima version desde la pagina."),
+               "actual": version_actual(), "hay_actualizacion": False,
                "auto_update": _auto_update_activo()}
         _ULTIMO_ESTADO, _ULTIMO_TS = res, ahora
         return res

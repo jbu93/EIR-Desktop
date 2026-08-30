@@ -1998,7 +1998,22 @@
     }
     secciones.forEach((sec, i) => {
       const det = document.createElement('details');
-      det.className = 'border border-outline-variant rounded-xl overflow-hidden bg-surface-container-low';
+      // §M-086 · `shrink-0` NO es cosmético: sin él la guía no se puede leer.
+      //
+      // `#guia-contenido` es `flex flex-col` con `overflow-y-auto`, así que uno
+      // espera que scrollee cuando el contenido no cabe. No lo hacía: estos
+      // `<details>` son ítems flex y su `flex-shrink` por defecto es 1, así que
+      // el navegador prefiere APLASTARLOS antes que desbordar el contenedor. Y
+      // como cada tarjeta lleva `overflow-hidden` (para que el fondo del
+      // `summary` respete la esquina redonda), la tarjeta aplastada recorta su
+      // propio texto.
+      //
+      // Lo que el Soberano veía: la sección abierta cortada a media frase y las
+      // de abajo convertidas en rebanadas de 3px.
+      //
+      // Con los ítems a su altura natural, el contenido total supera el alto del
+      // panel y el `overflow-y-auto` que ya estaba ahí empieza a funcionar.
+      det.className = 'shrink-0 border border-outline-variant rounded-xl overflow-hidden bg-surface-container-low';
       if (i === 0) det.open = true;   // la primera abierta: no recibe al usuario con seis cajas cerradas
 
       const sum = document.createElement('summary');
