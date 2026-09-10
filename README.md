@@ -1,6 +1,6 @@
 # EIR-Desktop
 
-Copiloto clínico odontológico de escritorio — versión de código abierto
+Agente clínico autónomo de odontología, de escritorio — versión de código abierto
 (open core) de **EIR DR.** (https://eirdr.com).
 
 Este repositorio contiene el cliente de escritorio (Flask + Jinja + pywebview,
